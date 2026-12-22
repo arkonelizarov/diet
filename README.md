@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/icon.png" width="128" alt="Diet icon: a picture file with a waist like an hourglass, smiling">
+
 # Diet
 
 **Lighter PNGs, same look.**

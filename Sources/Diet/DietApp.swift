@@ -13,6 +13,7 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
     private lazy var panel = Panel(model: model)
     private var watching: AnyCancellable?
     private var announcements = Announcements()
+    private var shownMood: Logo.Mood?
 
     static func main() {
         OneCopy.keep([Bundle.main.bundleIdentifier ?? ""])
@@ -22,11 +23,7 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Stands in until the logo is chosen.
-        let image = NSImage(systemSymbolName: "photo", accessibilityDescription: nil)
-        image?.isTemplate = true
-        item.button?.image = image
-        item.button?.setAccessibilityLabel("Diet")
+        showLogo()
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.sendAction(on: .leftMouseDown)
@@ -36,7 +33,10 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
         panel.onEscape = { [weak self] in self?.hide() }
         NSApp.mainMenu = menu()
         model.openWindow = { [weak self] in DispatchQueue.main.async { self?.show() } }
-        watching = model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in self?.announce() }
+        watching = model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in
+            self?.showLogo()
+            self?.announce()
+        }
         model.start(mayRestart: { [weak self] isCompressing in
             guard let self else { return false }
             return Idle.mayRestart(isWindowOpen: panel.isVisible, untouched: ProcessInfo.processInfo.systemUptime - panel.lastUsed,
@@ -72,6 +72,19 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
         if panel.isVisible, !panel.isWholeOnScreen { panel.place(under: iconFrame) }
         show()
         return false
+    }
+
+    /// The logo squeezes while images are compressed and beams when they are done.
+    private func showLogo() {
+        let (mood, label): (Logo.Mood, String) = switch model.status {
+        case .ready: (.ready, "Diet")
+        case .working: (.working, "Diet: compressing")
+        case .done: (.done, "Diet: done")
+        }
+        guard mood != shownMood else { return }
+        shownMood = mood
+        item.button?.image = Logo.menuBarImage(mood)
+        item.button?.setAccessibilityLabel(label)
     }
 
     /// VoiceOver says by itself what has changed, while the window shows it.

@@ -19,12 +19,10 @@ forget_copies() {
 finished=
 trap 'code=$?; forget_copies; [[ $code != 0 || -n $finished ]] || code=1; exit $code' EXIT
 
-# The icon is drawn by code once the logo is chosen; until then the app has the plain one of macOS.
-if [[ -f Sources/Diet/Logo.swift ]]; then
-	swiftc -swift-version 6 -parse-as-library -o build/tools/icon Sources/Diet/Logo.swift scripts/icon.swift
-	build/tools/icon build/Diet.iconset
-	iconutil -c icns build/Diet.iconset -o build/Diet.icns
-fi
+# The icon is drawn by code, the same as the logo in the menu bar.
+swiftc -swift-version 6 -parse-as-library -o build/tools/icon Sources/Diet/Logo.swift scripts/icon.swift
+build/tools/icon build/Diet.iconset
+iconutil -c icns build/Diet.iconset -o build/Diet.icns
 xcodegen generate --quiet
 
 if [[ ${1:-} == --test ]]; then

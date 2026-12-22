@@ -24,11 +24,13 @@ targets:
     sources:
       - Sources/Diet
       - { path: Licenses/Lucide.txt, buildPhase: resources }
+      - { path: build/Diet.icns, buildPhase: resources, optional: true }
     dependencies: [{ target: DietCore }]
     info:
       path: Config/Diet-Info.plist
       properties:
         CFBundleDisplayName: Diet
+        CFBundleIconFile: Diet
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
