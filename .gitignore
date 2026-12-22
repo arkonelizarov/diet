@@ -1,0 +1,12 @@
+build/
+build.noindex/
+symbols/
+.DS_Store
+*.p8
+*.p12
+*.provisionprofile
+xcuserdata/
+Config/Local.xcconfig
+Config/*.plist
+Diet.xcodeproj/
+docs/ru/
