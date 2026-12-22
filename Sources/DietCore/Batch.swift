@@ -1,7 +1,11 @@
 import Foundation
 
-/// Something the window says in its drop area: a short title and, if needed, a line under it.
+/// Something the window says in its drop area: a short title and, if needed, a line under it. A file it is about has a line of
+/// its own above them: only that line is ever shortened, so a long name never hides what is said about it.
 public struct Notice: Equatable, Sendable {
+    /// The name of the file, or nil.
+    public var file: String?
+    /// Empty when the file and the line under it say everything.
     public var title: String
     public var detail: String?
 
@@ -10,8 +14,17 @@ public struct Notice: Equatable, Sendable {
         self.detail = detail
     }
 
-    /// Both lines, for VoiceOver.
-    public var spoken: String { [title, detail].compactMap { $0 }.joined(separator: ". ") }
+    public init(file: String, title: String = "", detail: String? = nil) {
+        self.file = file
+        self.title = title
+        self.detail = detail
+    }
+
+    /// Everything, for VoiceOver: "icon.png is already small. Nothing to slim down."
+    public var spoken: String {
+        let first = [file, title.isEmpty ? nil : title].compactMap { $0 }.joined(separator: " ")
+        return [first.isEmpty ? nil : first, detail].compactMap { $0 }.joined(separator: ". ")
+    }
 }
 
 /// The files of one drop, and more dropped while they are compressed, until the queue is empty.
@@ -43,10 +56,10 @@ public struct Batch: Sendable, Equatable {
             after += new
         case .alreadySmall:
             skipped += 1
-            lastProblem = Notice("\(name) is already small", detail: "Nothing to slim down.")
+            lastProblem = Notice(file: name, title: "is already small", detail: "Nothing to slim down.")
         case .failed(let failure):
             skipped += 1
-            lastProblem = Notice(name, detail: failure.message)
+            lastProblem = Notice(file: name, detail: failure.message)
         }
     }
 
@@ -83,7 +96,10 @@ public struct Batch: Sendable, Equatable {
         }
 
         /// "zoyk-t.png · 11 KB lighter", or "8 images · 2.4 MB lighter · 2 skipped".
-        public var caption: String { ([what, lighter] + (skipped > 0 ? ["\(skipped) skipped"] : [])).joined(separator: " · ") }
+        public var caption: String { what + rest }
+
+        /// " · 11 KB lighter · 2 skipped": the part after the name, which the window never shortens.
+        public var rest: String { ([""] + [lighter] + (skipped > 0 ? ["\(skipped) skipped"] : [])).joined(separator: " · ") }
 
         public var spoken: String {
             let share = percent.replacingOccurrences(of: "−", with: "").replacingOccurrences(of: "%", with: " percent")

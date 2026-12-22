@@ -192,9 +192,16 @@ private struct DropZone: View {
         HStack(spacing: 14) {
             file.frame(width: 44, height: 52)
             VStack(alignment: .leading, spacing: 3) {
-                Text(notice.title).font(.system(size: 15, weight: .semibold)).lineLimit(2).truncationMode(.middle)
+                // Only the name is shortened, in the middle, so its ending stays; what is said about it is always whole.
+                if let file = notice.file {
+                    Text(file).font(.system(size: 15, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                        .padding(.trailing, 16) // clear of the cross in the corner
+                }
+                if !notice.title.isEmpty {
+                    Text(notice.title).font(.system(size: 15, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                }
                 if let detail = notice.detail {
-                    Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 0)
@@ -290,7 +297,12 @@ private struct Result: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.bottom, 14)
             }
-            Text(summary.caption).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            // Only the name is shortened; "· 11 KB lighter · 2 skipped" is always whole.
+            HStack(spacing: 0) {
+                Text(summary.what).lineLimit(1).truncationMode(.middle)
+                Text(summary.rest).lineLimit(1).fixedSize()
+            }
+            .font(.caption).foregroundStyle(.secondary)
         }
     }
 }

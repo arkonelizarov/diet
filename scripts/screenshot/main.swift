@@ -1,4 +1,4 @@
-// Usage: screenshot OUTPUT.png [dark] [working] [done] [many] [long] [small] [error] [large] [move] [off] [folder|update]
+// Usage: screenshot OUTPUT.png [dark] [working] [done] [many] [long] [longname] [small] [error] [large] [move] [off] [folder|update]
 //        [png|some|jpg]: files dragged over the window
 // Draws the window into a file. No window is shown, not even off screen.
 import AppKit

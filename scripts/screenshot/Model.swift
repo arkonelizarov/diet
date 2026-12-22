@@ -17,7 +17,7 @@ import DietCore
 
     init() {
         let arguments = CommandLine.arguments
-        if arguments.contains("working") { status = .working("3 of 10", share: 0.2) }
+        if arguments.contains("working") { status = .working(arguments.contains("longname") ? Self.longName : "3 of 10", share: 0.2) }
         if arguments.contains("done") {
             status = .done(Batch.Summary(what: "logo.png", before: "18 KB", after: "7 KB", percent: "−61%", lighter: "11 KB lighter", skipped: 0))
         }
@@ -28,13 +28,15 @@ import DietCore
             status = .done(Batch.Summary(what: "a very long name of a picture that somebody exported from a design tool.png", before: "1.9 MB",
                                          after: "820 KB", percent: "−58%", lighter: "1.1 MB lighter", skipped: 0))
         }
-        if arguments.contains("small") { message = Notice("icon.png is already small", detail: "Nothing to slim down.") }
-        if arguments.contains("error") { message = Notice("photo.png", detail: "This PNG could not be read.") }
-        if arguments.contains("large") { message = Notice("poster.png", detail: "Diet takes images up to 16 megapixels and 50 MB.") }
+        if arguments.contains("small") { message = Notice(file: arguments.contains("longname") ? Self.longName : "icon.png", title: "is already small", detail: "Nothing to slim down.") }
+        if arguments.contains("error") { message = Notice(file: arguments.contains("longname") ? Self.longName : "photo.png", detail: "This PNG could not be read.") }
+        if arguments.contains("large") { message = Notice(file: arguments.contains("longname") ? Self.longName : "poster.png", detail: "Diet takes images up to 16 megapixels and 50 MB.") }
         if arguments.contains("move") { message = Notice("Move Diet to Applications", detail: "It runs from the disk image now.") }
         if arguments.contains("taken") { message = Notice("⌃⌥⌘D is taken", detail: "macOS or another app uses it. Click the keyboard to choose other keys.") }
         if arguments.contains("off") { (autoLaunch, autoUpdate) = (false, false) }
     }
+
+    static let longName = "Screenshot 2026-12-22 at 14.07.31 with a very long name from a design tool.png"
 
     func drop(_ files: [URL]) {}
     func choose() {}

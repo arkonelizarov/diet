@@ -52,7 +52,7 @@ final class BatchTests: XCTestCase {
         one.add(1)
         one.record(.failed(.notPNG), for: folder.appending(path: "photo.jpg"))
         XCTAssertNil(one.summary)
-        XCTAssertEqual(one.nothingSaved, Notice("photo.jpg", detail: "Only PNG images are supported."))
+        XCTAssertEqual(one.nothingSaved, Notice(file: "photo.jpg", detail: "Only PNG images are supported."))
 
         var many = Batch()
         many.add(2)
@@ -106,8 +106,30 @@ final class BatchTests: XCTestCase {
         batch.add(1)
         XCTAssertEqual(batch.progress(of: file), "evilgnp.exe")
         batch.record(.failed(.notPNG), for: file)
-        XCTAssertEqual(batch.nothingSaved, Notice("evilgnp.exe", detail: "Only PNG images are supported."))
+        XCTAssertEqual(batch.nothingSaved, Notice(file: "evilgnp.exe", detail: "Only PNG images are supported."))
         XCTAssertEqual(Output.displayName(of: folder.appending(path: "\u{200F}.hidden.png")), "hidden.png")
+    }
+
+    /// The name has a line of its own, so a long one never shortens what is said about it.
+    func testKeepsTheNameApartFromTheMessage() {
+        let name = "Screenshot 2026-12-22 at 14.07.31 with a very long name from a design tool.png"
+        var small = Batch()
+        small.add(1)
+        small.record(.alreadySmall, for: folder.appending(path: name))
+        XCTAssertEqual(small.nothingSaved, Notice(file: name, title: "is already small", detail: "Nothing to slim down."))
+        XCTAssertEqual(small.nothingSaved?.spoken, "\(name) is already small. Nothing to slim down.")
+
+        var broken = Batch()
+        broken.add(1)
+        broken.record(.failed(.damaged), for: folder.appending(path: name))
+        XCTAssertEqual(broken.nothingSaved?.file, name)
+        XCTAssertEqual(broken.nothingSaved?.title, "")
+        XCTAssertEqual(broken.nothingSaved?.spoken, "\(name). This PNG could not be read.")
+
+        let summary = Batch.Summary(what: name, before: "2 MB", after: "1 MB", percent: "−50%", lighter: "1 MB lighter", skipped: 2)
+        XCTAssertEqual(summary.rest, " · 1 MB lighter · 2 skipped")
+        XCTAssertEqual(summary.caption, name + summary.rest)
+        XCTAssertEqual(Notice("Too many at once", detail: "x").spoken, "Too many at once. x")
     }
 
     func testIsQuietWhenNothingHappened() {
