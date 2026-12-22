@@ -8,15 +8,15 @@ final class AppModel: ObservableObject {
     /// What happens with the dropped images.
     enum Status: Equatable {
         case ready
-        /// "Compressing 3 of 10…"
-        case working(String)
+        /// "3 of 10", or the name of the one image, and how far it is, from 0 to 1.
+        case working(String, share: Double)
         /// The last result, until the next drop.
-        case done(String)
+        case done(Batch.Summary)
     }
 
     @Published private(set) var status = Status.ready
-    /// A problem, in one sentence. A new one replaces the old one.
-    @Published var message: String?
+    /// A problem, shown in the drop area. A new one replaces the old one.
+    @Published var message: Notice?
     @Published private(set) var updateNote: String?
     /// Always what macOS says, because it can also be changed in System Settings.
     @Published private(set) var autoLaunch = false
@@ -48,7 +48,7 @@ final class AppModel: ObservableObject {
 
     /// `mayRestart` says whether an update would disturb nobody, also given whether images are being compressed.
     func start(mayRestart: @escaping @MainActor (Bool) -> Bool) {
-        message = AutoLaunch.firstStart(defaults, MainApp(), app: "Diet", isPassing: isPassing)
+        message = AutoLaunch.firstStart(defaults, MainApp(), app: "Diet", isPassing: isPassing).map { Notice($0) }
         autoLaunch = MainApp().state == .on
         output.removeLeftovers()
         updater.onNote = { [weak self] in self?.updateNote = $0 }
@@ -58,7 +58,7 @@ final class AppModel: ObservableObject {
     /// The window opens. Auto-launch may have been changed in System Settings meanwhile.
     func opened() {
         autoLaunch = MainApp().state == .on
-        if message == nil, isPassing { message = "Move Diet to Applications." }
+        if message == nil, isPassing { message = Notice("Move Diet to Applications", detail: "It runs from the disk image now.") }
     }
 
     // MARK: - Images
@@ -67,7 +67,7 @@ final class AppModel: ObservableObject {
     func drop(_ files: [URL]) {
         message = nil
         let room = Job.maxWaiting - waiting.count
-        if files.count > room { message = "Diet takes up to \(Job.maxWaiting) images at a time." }
+        if files.count > room { message = Notice("Too many at once", detail: "Diet takes up to \(Job.maxWaiting) images at a time.") }
         let taken = files.prefix(max(room, 0))
         waiting += taken
         batch.add(taken.count)
@@ -79,7 +79,7 @@ final class AppModel: ObservableObject {
     private func compressWaiting() async {
         while !waiting.isEmpty {
             let file = waiting.removeFirst()
-            status = .working(batch.progress(of: file))
+            status = .working(batch.progress(of: file), share: batch.share)
             batch.record(await Job.run(file, output: output), for: file)
         }
         isCompressing = false
@@ -111,7 +111,7 @@ final class AppModel: ObservableObject {
     func openFolder() {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: output.folder.path, isDirectory: &isFolder), isFolder.boolValue else {
-            message = "Nothing has been saved yet."
+            message = Notice("Nothing here yet", detail: "Nothing has been saved to ~/Diet.")
             return
         }
         NSWorkspace.shared.open(output.folder)
@@ -121,7 +121,7 @@ final class AppModel: ObservableObject {
 
     func setAutoLaunch(_ on: Bool) {
         AutoLaunch.remember(on, in: defaults, isPassing: isPassing)
-        message = AutoLaunch.set(on, MainApp(), app: "Diet")
+        message = AutoLaunch.set(on, MainApp(), app: "Diet").map { Notice($0) }
         autoLaunch = MainApp().state == .on
     }
 

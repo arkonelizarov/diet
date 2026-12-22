@@ -31,6 +31,8 @@ flowchart LR
 | `DietApp`, `PanelView` | The icon, the window and what is in it, and dropping files on either |
 | `Logo` | The app icon and the menu bar mark, drawn by code. In the menu bar a plain picture file pulls its waist in while images are compressed and shows a check mark for a few seconds when they are done; with Reduce Motion it stays still |
 | `AppModel` | The queue of dropped files, the messages and the switches |
+| `Batch`, `DropCheck` | The progress and the result of one drop in words and numbers; what files dragged over the window look like, by their names |
+| `DietFile` | The file of the logo in the window: plain, squeezing, with a check mark or a cross |
 | `Batch` | Counts the files of one drop and words the progress and the result |
 | `Job` | One file: checks it, reads it, compresses it and saves the copy, within a time limit |
 | `Picture` | Checks a PNG and decodes it into pixels |
@@ -67,15 +69,17 @@ a real name. Diet deletes the temporary file on every error, and leftovers from 
 
 **From start to end.** Of several copies only the one started last stays. Diet turns Auto-launch on at the very first start, but not while it runs
 from the disk image: then it asks to be moved. It removes leftover temporary files from `~/Diet`. Dropped files wait in a queue of at most 100 and
-are compressed one after another; the window shows "Compressing 3 of 10…", and files dropped meanwhile join the count. When the queue is
-empty, Finder opens `~/Diet` once, with all new copies selected, and the window says how many were saved, how much smaller they are and
-how many were skipped. A folder is skipped like any file that is not a PNG; Diet does not look inside. A minute after the start, and then
+are compressed one after another; the window shows "Slimming down… 3 of 10", and files dropped meanwhile join the count. When the queue is
+empty, Finder opens `~/Diet` once, with all new copies selected, and the window shows the size before and after, the saving in percent and
+how many were skipped. While files are dragged over the window, `DropCheck` judges them by the ending of their names only, reading nothing
+from them: if none is a PNG, the drop is refused before it is let go. Every file is checked again when it is compressed. A folder is skipped like any file that is not a PNG; Diet does not look inside. A minute after the start, and then
 every hour, Diet looks for an update. It installs one only while it compresses nothing and its window is closed or untouched for five minutes.
 
 **Where data from others is checked.**
 
 | From | Checked in |
 | --- | --- |
+| Files dragged over the window | `Batch.swift` (`DropCheck`: names only, nothing is read) |
 | A dropped file | `Job.swift` (a regular file, at most 50 MB, a time limit), then `Picture.swift` (signature, size from the header, whole chunks, one frame) |
 | The file name | `Output.safeStem` |
 | Its own settings | `AppModel.swift`, `AutoLaunch.swift` |

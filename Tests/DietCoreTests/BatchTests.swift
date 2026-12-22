@@ -7,24 +7,32 @@ final class BatchTests: XCTestCase {
     func testCountsOneFileAfterAnother() {
         var batch = Batch()
         batch.add(3)
-        XCTAssertEqual(batch.progress(of: folder.appending(path: "a.png")), "Compressing 1 of 3…")
+        XCTAssertEqual(batch.progress(of: folder.appending(path: "a.png")), "1 of 3")
         batch.record(.saved(folder.appending(path: "a.png"), before: 1000, after: 300), for: folder.appending(path: "a.png"))
-        XCTAssertEqual(batch.progress(of: folder.appending(path: "b.png")), "Compressing 2 of 3…")
+        XCTAssertEqual(batch.progress(of: folder.appending(path: "b.png")), "2 of 3")
+        XCTAssertEqual(batch.share, 1.0 / 3, accuracy: 0.001)
         // More files dropped meanwhile join the same count.
         batch.add(2)
-        XCTAssertEqual(batch.progress(of: folder.appending(path: "b.png")), "Compressing 2 of 5…")
+        XCTAssertEqual(batch.progress(of: folder.appending(path: "b.png")), "2 of 5")
     }
 
-    func testNamesASingleFile() {
+    func testNamesASingleFile() throws {
         var batch = Batch()
         batch.add(1)
-        XCTAssertEqual(batch.progress(of: folder.appending(path: "logo.png")), "Compressing logo.png…")
+        XCTAssertEqual(batch.progress(of: folder.appending(path: "logo.png")), "logo.png")
         batch.record(.saved(folder.appending(path: "logo.png"), before: 1_000_000, after: 280_000), for: folder.appending(path: "logo.png"))
-        XCTAssertEqual(batch.summary, "logo.png \(Batch.saving(before: 100, after: 28)), \(Batch.size(720_000)) less")
+        let summary = try XCTUnwrap(batch.summary)
+        XCTAssertEqual(summary.what, "logo.png")
+        XCTAssertEqual(summary.percent, "−72%")
+        XCTAssertEqual(summary.before, Batch.size(1_000_000))
+        XCTAssertEqual(summary.after, "280 KB")
+        XCTAssertEqual(summary.lighter, "720 KB lighter")
+        XCTAssertEqual(summary.caption, "logo.png · 720 KB lighter")
+        XCTAssertEqual(summary.spoken, "logo.png: 72 percent lighter, from \(Batch.size(1_000_000)) to 280 KB.")
         XCTAssertNil(batch.nothingSaved)
     }
 
-    func testSumsUpAndCountsTheSkipped() {
+    func testSumsUpAndCountsTheSkipped() throws {
         var batch = Batch()
         batch.add(4)
         batch.record(.saved(folder.appending(path: "a.png"), before: 600_000, after: 200_000), for: folder.appending(path: "a.png"))
@@ -32,7 +40,11 @@ final class BatchTests: XCTestCase {
         batch.record(.saved(folder.appending(path: "c.png"), before: 400_000, after: 200_000), for: folder.appending(path: "c.png"))
         batch.record(.failed(.notPNG), for: folder.appending(path: "photo.jpg"))
         XCTAssertEqual(batch.saved.map(\.lastPathComponent), ["a.png", "c.png"])
-        XCTAssertEqual(batch.summary, "2 images \(Batch.saving(before: 10, after: 4)), \(Batch.size(600_000)) less\n2 skipped")
+        let summary = try XCTUnwrap(batch.summary)
+        XCTAssertEqual(summary.caption, "2 images · 600 KB lighter · 2 skipped")
+        XCTAssertEqual(summary.percent, "−60%")
+        XCTAssertEqual(summary.before, Batch.size(1_000_000))
+        XCTAssertEqual(summary.after, "400 KB")
     }
 
     func testSaysWhyNothingWasSaved() {
@@ -40,21 +52,51 @@ final class BatchTests: XCTestCase {
         one.add(1)
         one.record(.failed(.notPNG), for: folder.appending(path: "photo.jpg"))
         XCTAssertNil(one.summary)
-        XCTAssertEqual(one.nothingSaved, "photo.jpg: Only PNG images are supported.")
+        XCTAssertEqual(one.nothingSaved, Notice("photo.jpg", detail: "Only PNG images are supported."))
 
         var many = Batch()
         many.add(2)
         many.record(.alreadySmall, for: folder.appending(path: "a.png"))
         many.record(.failed(.damaged), for: folder.appending(path: "b.png"))
-        XCTAssertEqual(many.nothingSaved, "All 2 files were skipped: not PNG or already small.")
+        XCTAssertEqual(many.nothingSaved, Notice("All 2 files were skipped", detail: "Not PNG, or already small."))
     }
 
-    /// Percent and sizes follow the format of the Mac, so they are checked by their numbers only.
+    /// No space before the percent sign in any region; sizes as Finder writes them. The decimal mark follows the region, so
+    /// sizes with a fraction are checked by their parts.
     func testWritesPercentAndSize() {
-        XCTAssertTrue(Batch.saving(before: 100, after: 28).hasPrefix("−72"))
+        XCTAssertEqual(Batch.saving(before: 100, after: 28), "−72%")
+        XCTAssertEqual(Batch.saving(before: 18_000, after: 7_000), "−61%")
         XCTAssertEqual(Batch.saving(before: 0, after: 0), "")
-        XCTAssertTrue(Batch.size(720_000).hasPrefix("720"))
-        XCTAssertEqual(Batch.size(-5), Batch.size(0))
+        XCTAssertEqual(Batch.size(512), "512 bytes")
+        XCTAssertEqual(Batch.size(7_000), "7 KB")
+        XCTAssertEqual(Batch.size(11_400), "11 KB")
+        XCTAssertEqual(Batch.size(820_000), "820 KB")
+        XCTAssertEqual(Batch.size(999_600), "1 MB")
+        XCTAssertTrue(Batch.size(1_400_000).hasPrefix("1") && Batch.size(1_400_000).hasSuffix("4 MB"))
+        XCTAssertEqual(Batch.size(-5), "0 bytes")
+    }
+
+    func testJudgesDraggedFilesByTheirNamesOnly() {
+        // None of these exist: nothing is read from them.
+        let png = folder.appending(path: "a.png"), loud = folder.appending(path: "B.PNG"), photo = folder.appending(path: "map.jpg")
+        XCTAssertEqual(DropCheck([png, loud]), .all(2))
+        XCTAssertEqual(DropCheck([png, photo, folder.appending(path: "notes")]), .some(1, of: 3))
+        XCTAssertEqual(DropCheck([photo]), .none(kind: "JPG"))
+        XCTAssertEqual(DropCheck([folder.appending(path: "notes")]), .none(kind: nil))
+        XCTAssertEqual(DropCheck([folder.appending(path: "x.averylongending")]), .none(kind: nil))
+        XCTAssertEqual(DropCheck([]), .none(kind: nil))
+        XCTAssertTrue(DropCheck([png]).accepts)
+        XCTAssertTrue(DropCheck([png, photo]).accepts)
+        XCTAssertFalse(DropCheck([photo]).accepts)
+        XCTAssertEqual(DropCheck([photo]).notice, Notice("JPG? Not on this diet", detail: "Diet takes PNG images only."))
+        XCTAssertEqual(DropCheck([png]).notice.detail, "This PNG is ready for its diet.")
+        XCTAssertEqual(DropCheck([png, photo]).notice.title, "1 of 2 will do")
+        // An invisible mark in the ending does not reach the window.
+        if case .none(let kind) = DropCheck([folder.appending(path: "a.j\u{202E}pg")]) {
+            XCTAssertFalse(kind?.unicodeScalars.contains("\u{202E}") ?? false)
+        } else {
+            XCTFail("Not a PNG")
+        }
     }
 
     func testShowsNamesWithoutInvisibleMarks() {
@@ -62,9 +104,9 @@ final class BatchTests: XCTestCase {
         let file = folder.appending(path: "evil\u{202E}gnp.exe")
         var batch = Batch()
         batch.add(1)
-        XCTAssertEqual(batch.progress(of: file), "Compressing evilgnp.exe…")
+        XCTAssertEqual(batch.progress(of: file), "evilgnp.exe")
         batch.record(.failed(.notPNG), for: file)
-        XCTAssertEqual(batch.nothingSaved, "evilgnp.exe: Only PNG images are supported.")
+        XCTAssertEqual(batch.nothingSaved, Notice("evilgnp.exe", detail: "Only PNG images are supported."))
         XCTAssertEqual(Output.displayName(of: folder.appending(path: "\u{200F}.hidden.png")), "hidden.png")
     }
 

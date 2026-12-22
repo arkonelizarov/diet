@@ -1,6 +1,8 @@
-// Usage: screenshot OUTPUT.png [dark] [working] [done] [many] [long] [small] [error] [large] [off] [folder|update]
+// Usage: screenshot OUTPUT.png [dark] [working] [done] [many] [long] [small] [error] [large] [move] [off] [folder|update]
+//        [png|some|jpg]: files dragged over the window
 // Draws the window into a file. No window is shown, not even off screen.
 import AppKit
+import DietCore
 import SwiftUI
 
 MainActor.assumeIsolated {
@@ -8,7 +10,9 @@ MainActor.assumeIsolated {
     let arguments = CommandLine.arguments
     let dark = arguments.contains("dark")
     let hovered: FooterItem? = arguments.contains("folder") ? .folder : arguments.contains("update") ? .update : nil
-    let panel = PanelView(model: AppModel(), hovered: hovered)
+    let dragging: DropCheck? = arguments.contains("png") ? .all(3) : arguments.contains("some") ? .some(2, of: 5)
+        : arguments.contains("jpg") ? .none(kind: "JPG") : nil
+    let panel = PanelView(model: AppModel(), hovered: hovered, dragging: dragging)
         .environment(\.colorScheme, dark ? .dark : .light)
         .environment(\.isPicture, true)
         .clipShape(RoundedRectangle(cornerRadius: 12))

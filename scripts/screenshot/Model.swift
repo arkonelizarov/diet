@@ -1,28 +1,37 @@
 import AppKit
+import DietCore
 
 /// Made-up data for pictures of the window. Changes nothing on the Mac.
 @MainActor final class AppModel: ObservableObject {
     enum Status: Equatable {
         case ready
-        case working(String)
-        case done(String)
+        case working(String, share: Double)
+        case done(Batch.Summary)
     }
 
     @Published var status = Status.ready
-    @Published var message: String?
+    @Published var message: Notice?
     @Published var autoLaunch = true
     @Published var autoUpdate = true
     @Published var updateNote: String?
 
     init() {
         let arguments = CommandLine.arguments
-        if arguments.contains("working") { status = .working("Compressing 3 of 10…") }
-        if arguments.contains("done") { status = .done("logo.png −72%, 412 kB less") }
-        if arguments.contains("many") { status = .done("8 images −64%, 2.4 MB less\n2 skipped") }
-        if arguments.contains("long") { status = .done("a very long name of a picture that somebody exported from a design tool.png −58%, 1.1 MB less") }
-        if arguments.contains("small") { message = "icon.png is already small." }
-        if arguments.contains("error") { message = "photo.jpg: Only PNG images are supported." }
-        if arguments.contains("large") { message = "poster.png: Diet takes images up to 16 megapixels and 50 MB." }
+        if arguments.contains("working") { status = .working("3 of 10", share: 0.2) }
+        if arguments.contains("done") {
+            status = .done(Batch.Summary(what: "logo.png", before: "18 KB", after: "7 KB", percent: "−61%", lighter: "11 KB lighter", skipped: 0))
+        }
+        if arguments.contains("many") {
+            status = .done(Batch.Summary(what: "8 images", before: "3.8 MB", after: "1.4 MB", percent: "−64%", lighter: "2.4 MB lighter", skipped: 2))
+        }
+        if arguments.contains("long") {
+            status = .done(Batch.Summary(what: "a very long name of a picture that somebody exported from a design tool.png", before: "1.9 MB",
+                                         after: "820 KB", percent: "−58%", lighter: "1.1 MB lighter", skipped: 0))
+        }
+        if arguments.contains("small") { message = Notice("icon.png is already small", detail: "Nothing to slim down.") }
+        if arguments.contains("error") { message = Notice("photo.png", detail: "This PNG could not be read.") }
+        if arguments.contains("large") { message = Notice("poster.png", detail: "Diet takes images up to 16 megapixels and 50 MB.") }
+        if arguments.contains("move") { message = Notice("Move Diet to Applications", detail: "It runs from the disk image now.") }
         if arguments.contains("off") { (autoLaunch, autoUpdate) = (false, false) }
     }
 

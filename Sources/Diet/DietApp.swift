@@ -121,8 +121,8 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
     /// VoiceOver says by itself what has changed, while the window shows it.
     private func announce() {
         let news: String? = switch model.status {
-        case .done(let result): model.message ?? result
-        default: model.message
+        case .done(let result): model.message?.spoken ?? result.spoken
+        default: model.message?.spoken
         }
         guard let news = announcements.next(panel.isVisible ? news : nil) else { return }
         var text = AttributedString(news)
@@ -168,12 +168,13 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
 
     func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         show()
-        return .copy
+        // Files that are not PNG are refused before they are let go, by their names only.
+        return DropCheck(sender.draggingPasteboard.fileURLs).accepts ? .copy : []
     }
 
     func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
-        guard let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL], !urls.isEmpty else { return false }
+        let urls = sender.draggingPasteboard.fileURLs
+        guard DropCheck(urls).accepts else { return false }
         model.drop(urls)
         show()
         return true
