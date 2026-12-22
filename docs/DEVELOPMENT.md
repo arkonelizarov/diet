@@ -103,6 +103,8 @@ every hour, Diet looks for an update. It installs one only while it compresses n
 
 ## How it works
 
+The compression is explained for readers outside the code in [How Diet compresses a PNG](HOW-IT-COMPRESSES.md).
+
 - **Checks before decoding.** A file must be a regular file of at most 50 MB with the PNG signature. Its width and height are read from the first
   chunk, and an image of more than 16 megapixels is refused before anything is decoded. All chunks must be whole up to the last one, and an
   animated PNG is refused.

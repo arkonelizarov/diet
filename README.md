@@ -35,6 +35,8 @@ skipped. Folders are not searched: drop the images themselves.
 If a picture would visibly change, Diet keeps every color and only removes what the file does not need. If it cannot make a
 file smaller, it says so and writes nothing.
 
+How it picks the colors, checks the result and writes the file, step by step: [How Diet compresses a PNG](docs/HOW-IT-COMPRESSES.md).
+
 ## Get started
 
 1. [Download Diet](https://github.com/arkonelizarov/diet/releases/latest/download/Diet.dmg), open it and drag Diet to Applications. Then open Diet.
@@ -72,4 +74,4 @@ No. Every release passes its tests and a separate security review before it reac
 
 ---
 
-<sub>[How Diet keeps you safe](docs/SECURITY-STANDARD-SUMMARY.md) · [For developers](docs/DEVELOPMENT.md) · [MIT License](LICENSE) · Icons by [Lucide](https://lucide.dev) (ISC)</sub>
+<sub>[How it compresses](docs/HOW-IT-COMPRESSES.md) · [How Diet keeps you safe](docs/SECURITY-STANDARD-SUMMARY.md) · [For developers](docs/DEVELOPMENT.md) · [MIT License](LICENSE) · Icons by [Lucide](https://lucide.dev) (ISC)</sub>
