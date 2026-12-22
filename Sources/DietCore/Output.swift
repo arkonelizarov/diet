@@ -20,6 +20,13 @@ public struct Output: Sendable {
     public static func safeStem(of file: URL) -> String {
         var name = file.lastPathComponent
         if name.lowercased().hasSuffix(".png") { name.removeLast(4) }
+        return clean(name)
+    }
+
+    /// The name of a dropped file as the window shows it: cleaned like the copy's name, with its extension.
+    public static func displayName(of file: URL) -> String { clean(file.lastPathComponent) }
+
+    private static func clean(_ name: String) -> String {
         let unwanted = CharacterSet.controlCharacters.union(.illegalCharacters).union(CharacterSet(charactersIn: "/:"))
             // Bidirectional and invisible formatting characters can make a name look like another one.
             .union(CharacterSet(charactersIn: "\u{200B}"..."\u{200F}")).union(CharacterSet(charactersIn: "\u{202A}"..."\u{202E}"))

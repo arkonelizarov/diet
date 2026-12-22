@@ -12,14 +12,15 @@ public struct Batch: Sendable, Equatable {
     public private(set) var after = 0
     /// Not PNG, already small, damaged or too large.
     public private(set) var skipped = 0
-    /// Why the last skipped file was skipped, for a single file.
+    /// Why the last skipped file was skipped, for a single file. Names are cleaned, so no invisible mark turns the text around.
     public private(set) var lastProblem: String?
 
     public init() {}
 
     public mutating func add(_ count: Int) { total += count }
 
-    public mutating func record(_ result: Job.Result, name: String) {
+    public mutating func record(_ result: Job.Result, for file: URL) {
+        let name = Output.displayName(of: file)
         finished += 1
         switch result {
         case .saved(let url, let old, let new):
@@ -36,14 +37,14 @@ public struct Batch: Sendable, Equatable {
     }
 
     /// "Compressing logo.png…" for one file, "Compressing 3 of 10…" for more.
-    public func progress(name: String) -> String {
-        total > 1 ? "Compressing \(min(finished + 1, total)) of \(total)…" : "Compressing \(name)…"
+    public func progress(of file: URL) -> String {
+        total > 1 ? "Compressing \(min(finished + 1, total)) of \(total)…" : "Compressing \(Output.displayName(of: file))…"
     }
 
     /// What came out, or nil when nothing was saved.
     public var summary: String? {
         guard !saved.isEmpty else { return nil }
-        let what = saved.count == 1 ? saved[0].lastPathComponent : "\(saved.count) images"
+        let what = saved.count == 1 ? Output.displayName(of: saved[0]) : "\(saved.count) images"
         var text = "\(what) \(Self.saving(before: before, after: after)), \(Self.size(before - after)) less"
         if skipped > 0 { text += "\n\(skipped) skipped" }
         return text

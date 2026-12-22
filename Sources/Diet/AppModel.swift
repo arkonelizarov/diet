@@ -79,8 +79,8 @@ final class AppModel: ObservableObject {
     private func compressWaiting() async {
         while !waiting.isEmpty {
             let file = waiting.removeFirst()
-            status = .working(batch.progress(name: file.lastPathComponent))
-            batch.record(await Job.run(file, output: output), name: file.lastPathComponent)
+            status = .working(batch.progress(of: file))
+            batch.record(await Job.run(file, output: output), for: file)
         }
         isCompressing = false
         let finished = batch
