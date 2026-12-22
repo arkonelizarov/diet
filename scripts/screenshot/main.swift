@@ -9,7 +9,7 @@ MainActor.assumeIsolated {
     _ = NSApplication.shared
     let arguments = CommandLine.arguments
     let dark = arguments.contains("dark")
-    let hovered: FooterItem? = arguments.contains("folder") ? .folder : arguments.contains("update") ? .update : nil
+    let hovered: FooterItem? = arguments.contains("folder") ? .folder : arguments.contains("update") ? .update : arguments.contains("keys") ? .shortcut : nil
     let dragging: DropCheck? = arguments.contains("png") ? .all(3) : arguments.contains("some") ? .some(2, of: 5)
         : arguments.contains("jpg") ? .none(kind: "JPG") : nil
     let panel = PanelView(model: AppModel(), hovered: hovered, dragging: dragging)

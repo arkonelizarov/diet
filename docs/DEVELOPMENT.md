@@ -29,7 +29,9 @@ flowchart LR
 | Part | What it does |
 | --- | --- |
 | `DietApp`, `PanelView` | The icon, the window and what is in it, and dropping files on either |
-| `Logo` | The app icon and the menu bar mark, drawn by code. In the menu bar a plain picture file pulls its waist in while images are compressed and shows a check mark for a few seconds when they are done; with Reduce Motion it stays still |
+| `Logo` | The app icon and the menu bar mark, drawn by code. In the menu bar a plump picture file slims down to an hourglass while images are compressed and shows a check mark for a few seconds when they are done; with Reduce Motion it does not move |
+| `JumpRope` | The window while images are compressed: the file of the logo skips rope, gets slimmer as the images are done and shakes off coloured pixels; with Reduce Motion it stands still, already slim |
+| `Shortcut` | The keys that open the window from any app, ⌃⌥⌘D at first. The same as in Freeport. Registered with `RegisterEventHotKey`, so macOS tells Diet only about these keys and no permission is needed; `SystemKeys` checks that macOS does not use them |
 | `AppModel` | The queue of dropped files, the messages and the switches |
 | `Batch`, `DropCheck` | The progress and the result of one drop in words and numbers; what files dragged over the window look like, by their names |
 | `DietFile` | The file of the logo in the window: plain, squeezing, with a check mark or a cross |
@@ -55,6 +57,7 @@ opens the new one.
 | The compressed copies | `~/Diet`, made by Diet with access for this person only (0700). Kept until the person deletes them |
 | `autoUpdate` | `~/Library/Preferences/co.superdone.diet.plist`. Whether new versions are installed |
 | `autoLaunch` | The same file. That Auto-launch was set once. Its real state is always asked from macOS |
+| `shortcut` | The same file. The keys that open the window, as JSON; empty when turned off, missing for ⌃⌥⌘D. Unreadable data turns the shortcut off |
 
 Other programs of the same person can change the settings file too, so nothing in it is trusted: a missing or wrong value counts
 as the default. Time Machine backs up both the folder and the file.
@@ -71,9 +74,9 @@ a real name. Diet deletes the temporary file on every error, and leftovers from 
 from the disk image: then it asks to be moved. It removes leftover temporary files from `~/Diet`. Dropped files wait in a queue of at most 100 and
 are compressed one after another; the window shows "Slimming down… 3 of 10", and files dropped meanwhile join the count. When the queue is
 empty, Finder opens `~/Diet` once, with all new copies selected, and the window shows the size before and after, the saving in percent and
-how many were skipped. While files are dragged over the window, `DropCheck` judges them by the ending of their names only, reading nothing
+how many were skipped, with a cross to clear it. A minute after the last drop is done, the result or the problem goes away by itself; a new drop starts the minute again, and nothing goes away while images are compressed. While files are dragged over the window, `DropCheck` judges them by the ending of their names only, reading nothing
 from them: if none is a PNG, the drop is refused before it is let go. Every file is checked again when it is compressed. A folder is skipped like any file that is not a PNG; Diet does not look inside. A minute after the start, and then
-every hour, Diet looks for an update. It installs one only while it compresses nothing and its window is closed or untouched for five minutes.
+every hour, Diet looks for an update. It installs one only while it compresses nothing and its window is closed or untouched for five minutes, and only if both its version and its build number are higher than those of the installed app. The version is shown as Apple writes it, "0.1.1 (2)": the number in brackets counts every release of Diet and never goes back.
 
 **Where data from others is checked.**
 

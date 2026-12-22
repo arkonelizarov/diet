@@ -10,9 +10,12 @@ final class AppModel: ObservableObject {
         case ready
         /// "3 of 10", or the name of the one image, and how far it is, from 0 to 1.
         case working(String, share: Double)
-        /// The last result, until the next drop.
+        /// The last result, until the next drop, the close button or a minute later.
         case done(Batch.Summary)
     }
+
+    /// How long a result or a problem of the last drop stays in the window.
+    static let shownFor: Duration = .seconds(60)
 
     @Published private(set) var status = Status.ready
     /// A problem, shown in the drop area. A new one replaces the old one.
@@ -36,6 +39,15 @@ final class AppModel: ObservableObject {
     /// The files of the current drop, for the progress and the result.
     private var batch = Batch()
     private(set) var isCompressing = false
+    /// Opens and closes the window from any app; nil when turned off.
+    @Published private(set) var shortcut: Shortcut?
+    /// The next keys pressed become the shortcut.
+    @Published var isRecording = false {
+        didSet { if isRecording != oldValue { listen() } }
+    }
+    let listener = ShortcutListener()
+    /// Clears the last result a minute after it is shown.
+    private var forget: Task<Void, Never>?
     /// Opens the window again after a file dialog: it closes when the dialog takes the keyboard.
     var openWindow: () -> Void = {}
 
@@ -50,6 +62,8 @@ final class AppModel: ObservableObject {
     func start(mayRestart: @escaping @MainActor (Bool) -> Bool) {
         message = AutoLaunch.firstStart(defaults, MainApp(), app: "Diet", isPassing: isPassing).map { Notice($0) }
         autoLaunch = MainApp().state == .on
+        shortcut = SystemKeys.saved(defaults.object(forKey: "shortcut"), standard: Shortcut.standard)
+        listen()
         output.removeLeftovers()
         updater.onNote = { [weak self] in self?.updateNote = $0 }
         updater.start(isEnabled: { [weak self] in self?.autoUpdate ?? false }, mayRestart: { [weak self] in mayRestart(self?.isCompressing ?? false) })
@@ -65,6 +79,7 @@ final class AppModel: ObservableObject {
 
     /// Compresses one file after another and shows all new ones in Finder at the end.
     func drop(_ files: [URL]) {
+        forget?.cancel()
         message = nil
         let room = Job.maxWaiting - waiting.count
         if files.count > room { message = Notice("Too many at once", detail: "Diet takes up to \(Job.maxWaiting) images at a time.") }
@@ -93,6 +108,20 @@ final class AppModel: ObservableObject {
             status = .ready
             if let problem = finished.nothingSaved { message = problem }
         }
+        forget = Task { [weak self] in
+            try? await Task.sleep(for: Self.shownFor)
+            guard !Task.isCancelled, let self, !self.isCompressing else { return }
+            self.clear()
+        }
+    }
+
+    /// Back to the empty area: the close button, and a minute after the last result.
+    func clear() {
+        forget?.cancel()
+        forget = nil
+        guard !isCompressing else { return }
+        status = .ready
+        message = nil
     }
 
     /// For the keyboard and VoiceOver, and for anyone who does not want to drag.
@@ -108,13 +137,33 @@ final class AppModel: ObservableObject {
         drop(panel.urls)
     }
 
+    /// "~/Diet", from the same place the copies go.
+    var folderPath: String { output.shownPath }
+
     func openFolder() {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: output.folder.path, isDirectory: &isFolder), isFolder.boolValue else {
-            message = Notice("Nothing here yet", detail: "Nothing has been saved to ~/Diet.")
+            message = Notice("Nothing here yet", detail: "Nothing has been saved to \(output.shownPath).")
             return
         }
         NSWorkspace.shared.open(output.folder)
+    }
+
+    // MARK: - Shortcut
+
+    /// nil turns it off.
+    func use(_ new: Shortcut?) {
+        message = nil
+        shortcut = new
+        defaults.set(new.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: "shortcut")
+        isRecording = false
+        listen()
+    }
+
+    private func listen() {
+        if !listener.listen(for: isRecording ? nil : shortcut), let shortcut {
+            message = Notice("\(shortcut.text) is taken", detail: "macOS or another app uses it. Click the keyboard to choose other keys.")
+        }
     }
 
     // MARK: - Auto-launch

@@ -16,6 +16,15 @@ final class OutputTests: XCTestCase {
 
     private func names(in folder: URL) throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
 
+    /// The folder in the window is the folder the copies go to, written with "~".
+    func testShowsTheFolderItWritesTo() {
+        let home = URL(filePath: "/Users/someone/")
+        XCTAssertEqual(Output.shown(URL(filePath: "/Users/someone/Diet"), home: home), "~/Diet")
+        XCTAssertEqual(Output.shown(URL(filePath: "/Users/someone/Pictures/Diet/"), home: home), "~/Pictures/Diet")
+        XCTAssertEqual(Output.shown(URL(filePath: "/Users/someoneelse/Diet"), home: home), "/Users/someoneelse/Diet")
+        XCTAssertEqual(Output.standard.shownPath, "~/Diet")
+    }
+
     func testMakesNamesSafe() {
         func stem(_ name: String) -> String { Output.safeStem(of: URL(filePath: "/somewhere/\(name)")) }
         XCTAssertEqual(stem("logo.png"), "logo")

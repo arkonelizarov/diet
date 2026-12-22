@@ -125,11 +125,12 @@ enum Logo {
         context.drawPath(using: .fillStroke)
     }
 
-    /// The menu bar mark: no face, which would be a blur at 16 points. A plain picture file while Diet waits; it pulls its
-    /// waist in, like the logo, while it compresses, and shows a check mark when it is done.
-    /// `squeeze` goes from 0, a plain file, to 1, the hourglass of the logo.
+    /// The menu bar mark: no face, which would be a blur at 16 points. A plump picture file while Diet waits; it slims
+    /// down to the hourglass of the logo while it compresses, and shows a check mark on a plain file when it is done.
+    /// `squeeze` goes from 0, the plump file, to 1, the hourglass.
     static func menuBarImage(squeeze: CGFloat, done: Bool) -> NSImage {
-        // As big as the marks of the other apps in the menu bar: the file is about 16 points high in an 18 point image.
+        // About as big as the system icons next to it: the file is about 14 points high in an 18 point image, so the plump
+        // file does not look larger than they do.
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
             drawMenuBar(squeeze: min(max(squeeze, 0), 1), done: done, in: bounds)
             return true
@@ -138,20 +139,20 @@ enum Logo {
         return image
     }
 
-    /// Pulls in within half a second, then lets go a little and pulls in again, once a second.
+    /// Slims down within 0.6 seconds, then breathes a little, staying thin, once a second.
     static func squeeze(after seconds: TimeInterval) -> CGFloat {
-        let first = 0.5
+        let first = 0.6
         if seconds < first {
             let t = seconds / first
             return t * t * (3 - 2 * t)
         }
-        return 0.75 + 0.25 * cos(2 * .pi * (seconds - first) / 1.0)
+        return 0.88 + 0.12 * cos(2 * .pi * (seconds - first) / 1.0)
     }
 
     /// On a 160 grid with y going down, black, with the corner, the mountain and the check cleared out.
     private static func drawMenuBar(squeeze: CGFloat, done: Bool, in rect: CGRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        let grid: CGFloat = 160, scale = min(rect.width, rect.height) / grid
+        let grid: CGFloat = 160, scale = min(rect.width, rect.height) * 0.88 / grid
         context.saveGState()
         defer { context.restoreGState() }
         context.translateBy(x: rect.midX - grid * scale / 2, y: rect.midY + grid * scale / 2)
@@ -162,13 +163,19 @@ enum Logo {
         context.setStrokeColor(NSColor.black.cgColor)
 
         let left: CGFloat = 24, top: CGFloat = 10, right: CGFloat = 136, bottom: CGFloat = 150, corner: CGFloat = 34
-        let waist = 46 * squeeze, middle = (top + bottom) / 2
+        // From a belly (sides bowed out) to the waist of the logo; plain sides when done, to give the check room.
+        let shape = done ? 0 : -1 + 2 * squeeze
+        let waist = shape < 0 ? 30 * shape : 46 * shape, middle = (top + bottom) / 2 + 6
+        // A plump file has softer bottom corners.
+        let round = 16 * max(0, -shape)
         let body = CGMutablePath()
         body.move(to: CGPoint(x: left, y: top))
         body.addLine(to: CGPoint(x: right - corner, y: top))
         body.addLine(to: CGPoint(x: right, y: top + corner))
-        body.addQuadCurve(to: CGPoint(x: right, y: bottom), control: CGPoint(x: right - waist, y: middle))
-        body.addLine(to: CGPoint(x: left, y: bottom))
+        body.addQuadCurve(to: CGPoint(x: right, y: bottom - round), control: CGPoint(x: right - waist, y: middle))
+        body.addQuadCurve(to: CGPoint(x: right - round, y: bottom), control: CGPoint(x: right, y: bottom))
+        body.addLine(to: CGPoint(x: left + round, y: bottom))
+        body.addQuadCurve(to: CGPoint(x: left, y: bottom - round), control: CGPoint(x: left, y: bottom))
         body.addQuadCurve(to: CGPoint(x: left, y: top), control: CGPoint(x: left + waist, y: middle))
         body.closeSubpath()
         context.setLineWidth(8)
@@ -185,13 +192,14 @@ enum Logo {
 
         if done {
             let check = CGMutablePath()
-            check.addLines(between: [CGPoint(x: 52, y: 100), CGPoint(x: 72, y: 120), CGPoint(x: 108, y: 82)])
-            context.setLineWidth(16)
+            // Well inside the file, not touching its edges.
+            check.addLines(between: [CGPoint(x: 55, y: 99), CGPoint(x: 72, y: 116), CGPoint(x: 103, y: 85)])
+            context.setLineWidth(14)
             context.addPath(check)
             context.strokePath()
         } else {
             // A picture: a mountain, a little narrower as the waist comes in.
-            let width = 84 - 18 * squeeze, x: CGFloat = 80, base: CGFloat = 142, height: CGFloat = 36
+            let width = 92 - 26 * squeeze, x: CGFloat = 80, base: CGFloat = 142, height: CGFloat = 36
             let mountain = CGMutablePath()
             mountain.addLines(between: [
                 CGPoint(x: x - width / 2, y: base), CGPoint(x: x - width / 8, y: base - height),

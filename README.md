@@ -10,7 +10,7 @@ Drop a PNG on Diet, and a much smaller copy appears in Finder.
 
 ### [Download for Mac](https://github.com/arkonelizarov/diet/releases/latest/download/Diet.dmg)
 
-<img src="docs/screenshot.png" width="410" alt="The Diet window after compressing logo.png: the file went from 18 KB to 7 KB, −61%, 11 KB lighter, with the folder, Auto-launch, Auto-update and Quit buttons below">
+<img src="docs/screenshot.png" width="410" alt="The Diet window after compressing logo.png: the file went from 18 KB to 7 KB, −61%, 11 KB lighter, with a button to clear it, and the folder, keyboard shortcut, Auto-launch, Auto-update and Quit buttons below">
 
 </div>
 
@@ -38,7 +38,7 @@ file smaller, it says so and writes nothing.
 ## Get started
 
 1. [Download Diet](https://github.com/arkonelizarov/diet/releases/latest/download/Diet.dmg), open it and drag Diet to Applications. Then open Diet.
-2. Click its icon in the menu bar.
+2. Click its icon in the menu bar, or press ⌃⌥⌘D in any app. Click the keyboard at the bottom of the window to choose other keys or turn them off.
 3. Drop PNG images into the window or onto the icon. Or click the window to choose them.
 
 Diet needs a Mac with Apple silicon and macOS 14 or later.

@@ -32,11 +32,16 @@ import DietCore
         if arguments.contains("error") { message = Notice("photo.png", detail: "This PNG could not be read.") }
         if arguments.contains("large") { message = Notice("poster.png", detail: "Diet takes images up to 16 megapixels and 50 MB.") }
         if arguments.contains("move") { message = Notice("Move Diet to Applications", detail: "It runs from the disk image now.") }
+        if arguments.contains("taken") { message = Notice("⌃⌥⌘D is taken", detail: "macOS or another app uses it. Click the keyboard to choose other keys.") }
         if arguments.contains("off") { (autoLaunch, autoUpdate) = (false, false) }
     }
 
     func drop(_ files: [URL]) {}
     func choose() {}
+    func clear() {}
+    @Published var shortcut: Shortcut? = CommandLine.arguments.contains("keysoff") ? nil : .standard
+    @Published var isRecording = CommandLine.arguments.contains("recording")
+    var folderPath: String { Output.standard.shownPath }
     func openFolder() {}
     func setAutoLaunch(_ on: Bool) { autoLaunch = on }
 }

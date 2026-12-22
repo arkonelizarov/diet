@@ -9,7 +9,12 @@ final class Updater {
     private let repository: String
     private let team: String
     private let bundleID = Bundle.main.bundleIdentifier ?? ""
-    private let installed = Bundle.main.bundleURL
+    private nonisolated let installed = Bundle.main.bundleURL
+    /// "0.1.1 (2)", of the running app.
+    static var shown: String {
+        func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
+        return Release.shown(version: info("CFBundleShortVersionString"), build: info("CFBundleVersion"))
+    }
     /// Tells the new copy that an update opened it, not a person.
     static let quietly = "--quietly"
     private let session = URLSession(configuration: Download.settings)
@@ -64,7 +69,7 @@ final class Updater {
                 onNote(nil)
                 return
             }
-            onNote("Up to date · \(Release.version(of: installed) ?? release.version)")
+            onNote("Up to date · \(Self.shown)")
         } catch {
             // Tried again at the next check; nothing the user must do.
             NSLog("Diet update failed: %@", error.localizedDescription)
@@ -91,7 +96,7 @@ final class Updater {
         guard SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess else {
             throw DietError("The download is not signed by Diet's developer.")
         }
-        guard release.isInside(app) else { throw DietError("The download is not the expected version.") }
+        guard release.isInside(app, replacing: installed) else { throw DietError("The download is not the expected version.") }
     }
 
     /// Swaps the app in place and opens the new copy quietly, once this one is gone.

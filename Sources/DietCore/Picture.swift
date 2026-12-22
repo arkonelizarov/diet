@@ -13,7 +13,7 @@ public enum Failure: Error, Equatable, Sendable {
         case .tooLarge: "Diet takes images up to 16 megapixels and 50 MB."
         case .damaged: "This PNG could not be read."
         case .tooSlow: "Compressing took too long."
-        case .cannotSave: "Could not save to ~/Diet."
+        case .cannotSave: "Could not save to \(Output.standard.shownPath)."
         }
     }
 }

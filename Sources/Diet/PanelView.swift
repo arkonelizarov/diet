@@ -3,7 +3,7 @@ import DietCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum FooterItem { case folder, launch, update, quit }
+enum FooterItem { case folder, shortcut, launch, update, quit }
 
 struct PanelView: View {
     @ObservedObject var model: AppModel
@@ -23,7 +23,11 @@ struct PanelView: View {
         .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
     }
 
-    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+    /// "0.1.1 (2)".
+    private var version: String {
+        func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
+        return Release.shown(version: info("CFBundleShortVersionString"), build: info("CFBundleVersion"))
+    }
 
     private var footer: some View {
         HStack(spacing: 14) {
@@ -35,7 +39,11 @@ struct PanelView: View {
             .padding(-5)
             .onHover { hover(.folder, $0) }
             .accessibilityLabel("Open the Diet folder")
-            Spacer().overlay(alignment: hovered == .folder ? .leading : .trailing) { tip }
+            button(.shortcut, model.shortcut == nil && !model.isRecording ? .keysOff : .keys, isOn: model.isRecording) { model.isRecording.toggle() }
+                .padding(-5)
+                .accessibilityLabel("Keyboard shortcut")
+                .accessibilityValue(model.isRecording ? "Press new keys" : model.shortcut?.text ?? "Off")
+            Spacer().overlay(alignment: [.folder, .shortcut].contains(hovered) || model.isRecording ? .leading : .trailing) { tip }
             // 16 points between the icons: each has 5 more on every side to click.
             HStack(spacing: 6) {
                 button(.launch, model.autoLaunch ? .launchOn : .launchOff, isOn: model.autoLaunch) { model.setAutoLaunch(!model.autoLaunch) }
@@ -83,13 +91,18 @@ struct PanelView: View {
     }
 
     private var tipText: String? {
+        if model.isRecording { return "Press new keys · ⌫ turns off" }
         switch hovered {
-        case .folder: "Open ~/Diet"
+        case .shortcut: return model.shortcut.map { "Open with \($0.text)" } ?? "Shortcut off"
+        default: break
+        }
+        return switch hovered {
+        case .folder: "Open \(model.folderPath)"
         case .launch: "Auto-launch \(model.autoLaunch ? "on" : "off")"
         case .update where model.autoUpdate && model.updateNote != nil: model.updateNote
-        case .update: "Auto-update \(model.autoUpdate ? "on" : "off"), \(version)"
+        case .update: ["Auto-update \(model.autoUpdate ? "on" : "off")", version].filter { !$0.isEmpty }.joined(separator: ", ")
         case .quit: "Quit"
-        case nil: nil
+        case .shortcut, nil: nil
         }
     }
 
@@ -133,6 +146,11 @@ private struct DropZone: View {
             RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(border, style: StrokeStyle(lineWidth: dragging == nil ? 1.5 : 2.5, dash: dragging == nil ? [6, 5] : []))
         }
+        .overlay(alignment: .topTrailing) {
+            if isClearable {
+                ClearButton { model.clear() }.padding(6)
+            }
+        }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dragging)
         .onHover { isHovered = $0 }
         .modifier(DropTarget(model: model, dragging: $dragging))
@@ -151,9 +169,16 @@ private struct DropZone: View {
         case .dragging(let check):
             row(DietFile(mark: .cross).foregroundStyle(.red.opacity(0.8)), check.notice)
         case .working(let progress, let share):
-            VStack(alignment: .leading, spacing: 10) {
-                row(SqueezingFile(isMoving: !reduceMotion && !isPicture), Notice("Slimming down…", detail: progress))
-                ProgressBar(share: share)
+            HStack(spacing: 8) {
+                // Pictures of the window show one moment of the jump; Reduce Motion shows the file standing.
+                JumpRope(share: share, isMoving: !reduceMotion && !isPicture, moment: isPicture ? 0.6 : nil)
+                    .frame(width: 92, height: 106)
+                    .padding(.leading, -8)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Slimming down…").font(.system(size: 15, weight: .semibold))
+                    Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    ProgressBar(share: share).padding(.top, 9)
+                }
             }
         case .problem(let notice):
             row(DietFile(mark: .cross).foregroundStyle(.secondary), notice)
@@ -173,6 +198,14 @@ private struct DropZone: View {
                 }
             }
             Spacer(minLength: 0)
+        }
+    }
+
+    /// A result or a problem can be put away.
+    private var isClearable: Bool {
+        switch shows {
+        case .done, .problem: true
+        default: false
         }
     }
 
@@ -211,6 +244,28 @@ private struct DropZone: View {
     }
 }
 
+/// Puts the result or the problem away: a small cross in the corner of the area.
+private struct ClearButton: View {
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(isHovered ? .primary : .secondary)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(.primary.opacity(isHovered ? 0.12 : 0.06)))
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("Clear")
+        .accessibilityLabel("Clear")
+    }
+}
+
 /// The result: the heavy file before, the slim one after, and how much lighter in large type.
 private struct Result: View {
     let summary: Batch.Summary
@@ -241,21 +296,6 @@ private struct Result: View {
 }
 
 /// The file pulls its waist in, again and again, while images are compressed. Still with Reduce Motion.
-private struct SqueezingFile: View {
-    let isMoving: Bool
-    @State private var start = Date()
-
-    var body: some View {
-        if isMoving {
-            TimelineView(.animation) { timeline in
-                DietFile(squeeze: Logo.squeeze(after: timeline.date.timeIntervalSince(start)))
-            }
-        } else {
-            DietFile(squeeze: 1)
-        }
-    }
-}
-
 private struct ProgressBar: View {
     let share: Double
 

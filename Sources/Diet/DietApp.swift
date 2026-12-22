@@ -33,6 +33,8 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
         item.button?.window?.registerForDraggedTypes([.fileURL])
         item.button?.window?.delegate = self
         panel.onEscape = { [weak self] in self?.hide() }
+        panel.onKey = { [weak self] in self?.record($0) ?? false }
+        model.listener.onPress = { [weak self] in self?.toggle() }
         NSApp.mainMenu = menu()
         model.openWindow = { [weak self] in DispatchQueue.main.async { self?.show() } }
         watching = model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in
@@ -158,10 +160,22 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
     }
 
     @objc private func hide() {
+        model.isRecording = false
         guard panel.isVisible else { return }
         panel.orderOut(nil)
         item.button?.highlight(false)
         model.message = nil
+    }
+
+    /// Takes the keys for a new shortcut. Escape leaves it as it was, Delete turns it off.
+    private func record(_ event: NSEvent) -> Bool {
+        guard model.isRecording else { return false }
+        switch Int(event.keyCode) {
+        case kVK_Escape: model.isRecording = false
+        case kVK_Delete: model.use(nil)
+        default: if let new = Shortcut(event) { model.use(new) } else { NSSound.beep() }
+        }
+        return true
     }
 
     // MARK: - Dropping on the icon
@@ -185,6 +199,8 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
 /// other windows until it is closed, so images can be dragged to it from anywhere, and it can be moved.
 final class Panel: NSPanel {
     var onEscape: () -> Void = {}
+    /// Keys while a new shortcut is recorded; true when taken.
+    var onKey: (NSEvent) -> Bool = { _ in false }
     /// When the window last got a click, a key or a move of the pointer.
     var lastUsed = 0.0
     private var sizing: NSKeyValueObservation?
@@ -217,6 +233,7 @@ final class Panel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         if Self.uses.contains(event.type) { lastUsed = ProcessInfo.processInfo.systemUptime }
+        if event.type == .keyDown, onKey(event) { return }
         super.sendEvent(event)
     }
 
