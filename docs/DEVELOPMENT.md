@@ -30,6 +30,7 @@ flowchart LR
 | --- | --- |
 | `DietApp`, `PanelView` | The icon, the window and what is in it, and dropping files on either |
 | `AppModel` | The queue of dropped files, the messages and the switches |
+| `Batch` | Counts the files of one drop and words the progress and the result |
 | `Job` | One file: checks it, reads it, compresses it and saves the copy, within a time limit |
 | `Picture` | Checks a PNG and decodes it into pixels |
 | `Quantizer` | Chooses at most 256 colors and gives each pixel one of them |
@@ -65,7 +66,9 @@ a real name. Diet deletes the temporary file on every error, and leftovers from 
 
 **From start to end.** Of several copies only the one started last stays. Diet turns Auto-launch on at the very first start, but not while it runs
 from the disk image: then it asks to be moved. It removes leftover temporary files from `~/Diet`. Dropped files wait in a queue of at most 100 and
-are compressed one after another. When the queue is empty, Finder opens `~/Diet` with the new copies selected. A minute after the start, and then
+are compressed one after another; the window shows "Compressing 3 of 10…", and files dropped meanwhile join the count. When the queue is
+empty, Finder opens `~/Diet` once, with all new copies selected, and the window says how many were saved, how much smaller they are and
+how many were skipped. A folder is skipped like any file that is not a PNG; Diet does not look inside. A minute after the start, and then
 every hour, Diet looks for an update. It installs one only while it compresses nothing and its window is closed or untouched for five minutes.
 
 **Where data from others is checked.**

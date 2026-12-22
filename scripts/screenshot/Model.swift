@@ -4,7 +4,7 @@ import AppKit
 @MainActor final class AppModel: ObservableObject {
     enum Status: Equatable {
         case ready
-        case working(name: String, left: Int)
+        case working(String)
         case done(String)
     }
 
@@ -16,10 +16,10 @@ import AppKit
 
     init() {
         let arguments = CommandLine.arguments
-        if arguments.contains("working") { status = .working(name: "logo.png", left: 2) }
-        if arguments.contains("done") { status = .done("logo.png −72%") }
-        if arguments.contains("many") { status = .done("3 images −64%") }
-        if arguments.contains("long") { status = .done("a very long name of a picture that somebody exported from a design tool.png −58%") }
+        if arguments.contains("working") { status = .working("Compressing 3 of 10…") }
+        if arguments.contains("done") { status = .done("logo.png −72%, 412 kB less") }
+        if arguments.contains("many") { status = .done("8 images −64%, 2.4 MB less\n2 skipped") }
+        if arguments.contains("long") { status = .done("a very long name of a picture that somebody exported from a design tool.png −58%, 1.1 MB less") }
         if arguments.contains("small") { message = "icon.png is already small." }
         if arguments.contains("error") { message = "photo.jpg: Only PNG images are supported." }
         if arguments.contains("large") { message = "poster.png: Diet takes images up to 16 megapixels and 50 MB." }

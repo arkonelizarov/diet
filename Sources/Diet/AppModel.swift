@@ -8,7 +8,8 @@ final class AppModel: ObservableObject {
     /// What happens with the dropped images.
     enum Status: Equatable {
         case ready
-        case working(name: String, left: Int)
+        /// "Compressing 3 of 10…"
+        case working(String)
         /// The last result, until the next drop.
         case done(String)
     }
@@ -32,6 +33,8 @@ final class AppModel: ObservableObject {
     private let isPassing = Place.isPassing(Bundle.main.bundleURL)
     private let updater: Updater
     private var waiting: [URL] = []
+    /// The files of the current drop, for the progress and the result.
+    private var batch = Batch()
     private(set) var isCompressing = false
     /// Opens the window again after a file dialog: it closes when the dialog takes the keyboard.
     var openWindow: () -> Void = {}
@@ -65,45 +68,31 @@ final class AppModel: ObservableObject {
         message = nil
         let room = Job.maxWaiting - waiting.count
         if files.count > room { message = "Diet takes up to \(Job.maxWaiting) images at a time." }
-        waiting += files.prefix(max(room, 0))
+        let taken = files.prefix(max(room, 0))
+        waiting += taken
+        batch.add(taken.count)
         guard !isCompressing, !waiting.isEmpty else { return }
         isCompressing = true
         Task { await compressWaiting() }
     }
 
     private func compressWaiting() async {
-        var saved: [URL] = [], before = 0, after = 0
-        var lastName = ""
         while !waiting.isEmpty {
             let file = waiting.removeFirst()
-            lastName = file.lastPathComponent
-            status = .working(name: lastName, left: waiting.count)
-            switch await Job.run(file, output: output) {
-            case .saved(let url, let old, let new):
-                saved.append(url)
-                before += old
-                after += new
-            case .alreadySmall:
-                message = "\(lastName) is already small."
-            case .failed(let failure):
-                message = "\(lastName): \(failure.message)"
-            }
+            status = .working(batch.progress(name: file.lastPathComponent))
+            batch.record(await Job.run(file, output: output), name: file.lastPathComponent)
         }
         isCompressing = false
-        if saved.isEmpty {
+        let finished = batch
+        batch = Batch()
+        if let summary = finished.summary {
+            status = .done(summary)
+            // Finder opens once, with all new copies selected.
+            NSWorkspace.shared.activateFileViewerSelecting(finished.saved)
+        } else {
             status = .ready
-            return
+            if let problem = finished.nothingSaved { message = problem }
         }
-        let name = saved.count == 1 ? saved[0].lastPathComponent : "\(saved.count) images"
-        status = .done("\(name) \(Self.saving(before: before, after: after))")
-        NSWorkspace.shared.activateFileViewerSelecting(saved)
-    }
-
-    /// "−72%", in the Mac's own number format.
-    static func saving(before: Int, after: Int) -> String {
-        guard before > 0 else { return "" }
-        let share = Double(before - after) / Double(before)
-        return "−" + share.formatted(.percent.precision(.fractionLength(0)))
     }
 
     /// For the keyboard and VoiceOver, and for anyone who does not want to drag.

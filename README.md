@@ -8,7 +8,7 @@ Drop a PNG on Diet, and a much smaller copy appears in Finder.
 
 ### [Download for Mac](https://github.com/arkonelizarov/diet/releases/latest/download/Diet.dmg)
 
-<img src="docs/screenshot.png" width="410" alt="The Diet window after compressing logo.png: a check mark and logo.png −72%, with the folder, Auto-launch, Auto-update and Quit buttons below">
+<img src="docs/screenshot.png" width="410" alt="The Diet window after compressing logo.png: a check mark and logo.png −72%, 412 kB less, with the folder, Auto-launch, Auto-update and Quit buttons below">
 
 </div>
 
@@ -22,6 +22,10 @@ Transparency is kept.
 
 Your original stays as it is. The small copy goes to the `~/Diet` folder, and Finder opens it with the new file selected,
 ready to drag wherever you need it.
+
+Drop many images at once, and Diet compresses them one after another, showing how far it is. At the end Finder
+opens once, with all the new files selected, and Diet tells you how much smaller they got and how many files it
+skipped. Folders are not searched: drop the images themselves.
 
 If a picture would visibly change, Diet keeps every color and only removes what the file does not need. If it cannot make a
 file smaller, it says so and writes nothing.

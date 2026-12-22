@@ -121,7 +121,8 @@ private struct DropZone: View {
                 symbol.font(.system(size: 28, weight: .regular)).frame(height: 34).accessibilityHidden(true)
                 Text(caption)
                     .font(.callout.monospacedDigit())
-                    .lineLimit(2)
+                    // A long name, and below it how many were skipped.
+                    .lineLimit(3)
                     .truncationMode(.middle)
                     .multilineTextAlignment(.center)
             }
@@ -160,7 +161,7 @@ private struct DropZone: View {
         if isTargeted { return "Let go to compress" }
         switch model.status {
         case .ready: return "Drop PNG images here"
-        case .working(let name, let left): return left > 0 ? "Compressing \(name)… \(left) more" : "Compressing \(name)…"
+        case .working(let progress): return progress
         case .done(let result): return result
         }
     }
