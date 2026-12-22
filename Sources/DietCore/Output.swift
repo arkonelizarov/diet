@@ -15,6 +15,17 @@ public struct Output: Sendable {
 
     public init(folder: URL) { self.folder = folder }
 
+    /// The folder as people write it, "~/Diet": the same path that the copies are written to.
+    public var shownPath: String { Self.shown(folder, home: URL.homeDirectory) }
+
+    static func shown(_ folder: URL, home: URL) -> String {
+        var path = folder.standardizedFileURL.path(percentEncoded: false)
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        let base = home.standardizedFileURL.path(percentEncoded: false)
+        let prefix = base.hasSuffix("/") ? base : base + "/"
+        return path.hasPrefix(prefix) ? "~/" + path.dropFirst(prefix.count) : path
+    }
+
     /// The name of a dropped file, made safe: only its last part, without slashes, colons, control or direction
     /// characters and leading dots, not too long, and ending in ".png".
     public static func safeStem(of file: URL) -> String {

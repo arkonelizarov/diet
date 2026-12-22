@@ -44,13 +44,30 @@ public struct Release: Equatable, Sendable {
         return installed < version
     }
 
-    /// Whether the downloaded app is the version that was promised.
-    public func isInside(_ app: URL) -> Bool { Self.version(of: app) == version }
+    /// Whether the downloaded app is the version that was promised, with a higher build number than the installed one:
+    /// an older build cannot pass for a new one.
+    public func isInside(_ app: URL, replacing installed: URL) -> Bool {
+        guard Self.version(of: app) == version, let new = Self.build(of: app), let old = Self.build(of: installed) else { return false }
+        return new > old
+    }
 
     /// Read from the disk every time. `Bundle` remembers its first answer for a path.
     public static func version(of app: URL) -> Version? {
-        guard let data = try? Data(contentsOf: app.appending(path: "Contents/Info.plist")),
-              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return nil }
-        return (info["CFBundleShortVersionString"] as? String).flatMap(Version.init)
+        (info(of: app)?["CFBundleShortVersionString"] as? String).flatMap(Version.init)
+    }
+
+    /// The build number: how many releases of Diet there have been, this one included.
+    public static func build(of app: URL) -> Int? {
+        guard let text = info(of: app)?["CFBundleVersion"] as? String, !text.isEmpty, text.count < 10,
+              text.allSatisfy({ $0.isASCII && $0.isNumber }), let number = Int(text), number > 0 else { return nil }
+        return number
+    }
+
+    /// As people see it, the way Apple writes it: "0.1.1 (2)".
+    public static func shown(version: String, build: String) -> String { build.isEmpty ? version : "\(version) (\(build))" }
+
+    private static func info(of app: URL) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: app.appending(path: "Contents/Info.plist")) else { return nil }
+        return try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
     }
 }

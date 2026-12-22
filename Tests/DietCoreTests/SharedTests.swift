@@ -314,9 +314,14 @@ final class ReleaseTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: app) }
         try FileManager.default.createDirectory(at: app.appending(path: "Contents"), withIntermediateDirectories: true)
         XCTAssertNil(Release.version(of: app))
+        func write(_ version: String, build: String?, to app: URL) throws {
+            try FileManager.default.createDirectory(at: app.appending(path: "Contents"), withIntermediateDirectories: true)
+            var info = ["CFBundleShortVersionString": version]
+            info["CFBundleVersion"] = build
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: app.appending(path: "Contents/Info.plist"))
+        }
         for version in ["0.2.0", "0.1.0"] {
-            let info = try PropertyListSerialization.data(fromPropertyList: ["CFBundleShortVersionString": version], format: .xml, options: 0)
-            try info.write(to: app.appending(path: "Contents/Info.plist"))
+            try write(version, build: "1", to: app)
             XCTAssertEqual(Release.version(of: app), Version(version))
         }
         // The app on the disk now is 0.1.0.
@@ -324,12 +329,24 @@ final class ReleaseTests: XCTestCase {
         XCTAssertTrue(try release("0.1.1").isNewer(than: app))
         XCTAssertFalse(try release("0.1.0").isNewer(than: app))
         XCTAssertFalse(try release("0.0.9").isNewer(than: app))
-        XCTAssertTrue(try release("0.1.0").isInside(app))
-        XCTAssertFalse(try release("0.1.1").isInside(app))
-        XCTAssertFalse(try release("0.0.9").isInside(app))
         let nothing = app.appending(path: "nothing")
         XCTAssertThrowsError(try release("0.1.1").isNewer(than: nothing))
-        XCTAssertFalse(try release("0.1.1").isInside(nothing))
+
+        // The download must be the promised version with a higher build number than the installed 0.1.0 (1).
+        let download = app.deletingLastPathComponent().appending(path: "DietTests-\(UUID().uuidString).app")
+        defer { try? FileManager.default.removeItem(at: download) }
+        try write("0.1.1", build: "2", to: download)
+        XCTAssertTrue(try release("0.1.1").isInside(download, replacing: app))
+        XCTAssertFalse(try release("0.1.2").isInside(download, replacing: app))
+        XCTAssertFalse(try release("0.1.1").isInside(download, replacing: nothing))
+        for build in ["1", "0", "", "-3", "２", "2a", "99999999999", nil] {
+            try write("0.1.1", build: build, to: download)
+            XCTAssertFalse(try release("0.1.1").isInside(download, replacing: app), build ?? "no build")
+        }
+        XCTAssertFalse(try release("0.1.1").isInside(nothing, replacing: app))
+        XCTAssertEqual(Release.build(of: app), 1)
+        XCTAssertEqual(Release.shown(version: "0.1.1", build: "2"), "0.1.1 (2)")
+        XCTAssertEqual(Release.shown(version: "0.1.1", build: ""), "0.1.1")
     }
 }
 

@@ -50,6 +50,7 @@ The details of Diet. The short version is in [SECURITY-STANDARD-SUMMARY.md](SECU
 ## 4. macOS permissions
 
 - 4.1. None. Diet reads only the files you drop or choose, and macOS gives it those. If Diet ever asks for Full Disk Access, Accessibility or Screen Recording, that is a bug.
+- 4.2. The keyboard shortcut needs no permission either: macOS tells Diet only about its own keys, never about other typing. Diet does not use Input Monitoring.
 
 ## 5. What is stored
 
