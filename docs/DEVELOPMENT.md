@@ -113,5 +113,6 @@ every hour, Diet looks for an update. It installs one only while it compresses n
 - **Saving.** `~/Diet` is opened once without following a symbolic link, and every file is created and renamed inside that open folder, so a link
   cannot send a copy elsewhere.
 - **Time.** One image may take 60 seconds. A photo of 2048 by 2048 pixels took about one second on a Mac with M3, most screenshots and icons less than a third of a second.
+- **Memory.** The largest image, 4000 by 4000 pixels, took 2.9 seconds and at most 136 MB on a Mac with M3. Half of that is Diet's own copy of the pixels (64 MB); the other half is the picture as macOS unpacks it, which lives only while Diet copies it. The copy is drawn in bands of 256 rows: drawn at once, macOS adds a converted copy of the whole picture, and the same image needed 196 MB. The pixels are let go before the new file is written.
 - **The window** stays open when you click elsewhere, like Freeport's, because files are dragged into it from other apps. Escape or a click on
   the icon closes it. It opens when a person opens Diet, but not at login or after an update.

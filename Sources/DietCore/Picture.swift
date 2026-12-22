@@ -22,7 +22,8 @@ public enum Failure: Error, Equatable, Sendable {
 public struct Picture: Sendable {
     /// No more is read from the disk.
     public static let maxBytes = 50_000_000
-    /// 4096 by 4096. A picture is held four times over while it is compressed, so this keeps it near 64 MB each.
+    /// 4096 by 4096: 64 MB of pixels. While it is read, macOS holds the unpacked picture as well, so the most Diet needs for
+    /// one picture is about 136 MB.
     public static let maxPixels = 4096 * 4096
 
     public let width: Int
@@ -30,9 +31,9 @@ public struct Picture: Sendable {
     public let pixels: [UInt8]
     /// The ICC profile to write, or nil for sRGB.
     public let profile: Data?
-    /// The image as macOS read it, for the version without loss.
-    let image: CGImage
 
+    /// Rows drawn at a time.
+    static let band = 256
     private static let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
 
     /// Checks the kind and the size before anything is decoded.
@@ -47,7 +48,8 @@ public struct Picture: Sendable {
         let (count, overflow) = width.multipliedReportingOverflow(by: height)
         guard !overflow, count <= Self.maxPixels else { throw .tooLarge }
         guard Chunks.areWhole(data) else { throw .damaged }
-        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        // The unpacked picture is kept while it is drawn in bands below, or every band would unpack it again. It goes with the source.
+        let options = [kCGImageSourceShouldCache: true] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options),
               CGImageSourceGetType(source) as String? == "public.png" else { throw .damaged }
         guard CGImageSourceGetCount(source) <= 1 else { throw .animated }
@@ -55,7 +57,8 @@ public struct Picture: Sendable {
         guard CGImageSourceGetStatus(source) == .statusComplete, CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
               properties[kCGImagePropertyPixelWidth] as? Int == width, properties[kCGImagePropertyPixelHeight] as? Int == height else { throw .damaged }
-        guard let image = CGImageSourceCreateImageAtIndex(source, 0, options), image.width == width, image.height == height else { throw .damaged }
+        guard let image = CGImageSourceCreateImageAtIndex(source, 0, options),
+              image.width == width, image.height == height else { throw .damaged }
 
         // A profile is kept only if the file had one: macOS gives files without any a profile of its own choice.
         let sRGB = CGColorSpace(name: CGColorSpace.sRGB)
@@ -68,10 +71,20 @@ public struct Picture: Sendable {
         guard let space else { throw .damaged }
         var pixels = [UInt8](repeating: 0, count: count * 4)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return false }
-            context.interpolationQuality = .none
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            guard let base = buffer.baseAddress else { return false }
+            // In bands: drawn all at once, macOS makes a converted copy of the whole picture on top of the unpacked one,
+            // and a 16 megapixel picture then needs 200 MB instead of 136.
+            var top = 0
+            while top < height {
+                let rows = min(Self.band, height - top)
+                guard let context = CGContext(data: base + top * width * 4, width: width, height: rows, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: space,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return false }
+                context.interpolationQuality = .none
+                // The band's top row is the picture's row `top`, counted from the top.
+                context.draw(image, in: CGRect(x: 0, y: rows - height + top, width: width, height: height))
+                top += rows
+            }
             return true
         }
         guard drawn else { throw .damaged }
@@ -79,7 +92,6 @@ public struct Picture: Sendable {
         self.height = height
         self.pixels = pixels
         self.profile = profile
-        self.image = image
     }
 }
 

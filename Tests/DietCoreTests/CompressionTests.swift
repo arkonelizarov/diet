@@ -124,7 +124,16 @@ final class PictureTests: XCTestCase {
         XCTAssertNil(picture.profile)
     }
 
-    func testRefusesEverythingElse() throws {
+    func testDrawsEveryBandInItsPlace() throws {
+        // Taller than two bands and not a multiple of one, every row with its own color.
+        let height = Picture.band * 2 + 37
+        let png = Make.png(width: 3, height: height) { x, y in (UInt8(y % 256), UInt8(y / 256), UInt8(x * 80), 255) }
+        let picture = try Picture(png)
+        XCTAssertEqual(picture.pixels, Make.pixels(png)?.rgba)
+        XCTAssertEqual(Array(picture.pixels[(height - 1) * 12..<(height - 1) * 12 + 4]), [UInt8((height - 1) % 256), UInt8((height - 1) / 256), 0, 255])
+    }
+
+        func testRefusesEverythingElse() throws {
         let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(Make.gradient(width: 4, height: 4) as CFData, nil)!, 0, nil))
         XCTAssertThrowsError(try Picture(Make.encode([image], type: "public.jpeg"))) { XCTAssertEqual($0 as? Failure, .notPNG) }
         XCTAssertThrowsError(try Picture(Data())) { XCTAssertEqual($0 as? Failure, .notPNG) }
