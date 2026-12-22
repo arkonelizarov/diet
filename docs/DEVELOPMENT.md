@@ -29,7 +29,7 @@ flowchart LR
 | Part | What it does |
 | --- | --- |
 | `DietApp`, `PanelView` | The icon, the window and what is in it, and dropping files on either |
-| `Logo` | The app icon and the menu bar mark, drawn by code. In the menu bar a plain picture file pulls its waist in while images are compressed and shows a check mark when they are done; with Reduce Motion it stays still |
+| `Logo` | The app icon and the menu bar mark, drawn by code. In the menu bar a plain picture file pulls its waist in while images are compressed and shows a check mark for a few seconds when they are done; with Reduce Motion it stays still |
 | `AppModel` | The queue of dropped files, the messages and the switches |
 | `Batch` | Counts the files of one drop and words the progress and the result |
 | `Job` | One file: checks it, reads it, compresses it and saves the copy, within a time limit |

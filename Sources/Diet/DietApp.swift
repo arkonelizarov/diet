@@ -14,7 +14,7 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
     private var watching: AnyCancellable?
     private var announcements = Announcements()
     private var shownMood: Logo.Mood?
-    /// Moves the menu bar logo while images are compressed.
+    /// Moves the menu bar logo while images are compressed, or takes the check mark away.
     private var squeezing: Timer?
 
     static func main() {
@@ -77,7 +77,7 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
     }
 
     /// A plain picture file while Diet waits. It pulls its waist in, again and again, while images are compressed, and shows a
-    /// check mark when they are done.
+    /// check mark for a few seconds when they are done.
     private func showLogo() {
         let (mood, label): (Logo.Mood, String) = switch model.status {
         case .ready: (.ready, "Diet")
@@ -91,7 +91,17 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
         squeezing = nil
         switch mood {
         case .ready: item.button?.image = Logo.menuBarImage(squeeze: 0, done: false)
-        case .done: item.button?.image = Logo.menuBarImage(squeeze: 1, done: true)
+        case .done:
+            item.button?.image = Logo.menuBarImage(squeeze: 1, done: true)
+            // The check mark stays for a moment; then the mark is a plain file again, ready for more.
+            let timer = Timer(timeInterval: 3, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.item.button?.image = Logo.menuBarImage(squeeze: 0, done: false)
+                    self?.item.button?.setAccessibilityLabel("Diet")
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            squeezing = timer
         case .working where NSWorkspace.shared.accessibilityDisplayShouldReduceMotion:
             item.button?.image = Logo.menuBarImage(squeeze: 1, done: false)
         case .working:
