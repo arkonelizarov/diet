@@ -129,8 +129,9 @@ enum Logo {
     /// waist in, like the logo, while it compresses, and shows a check mark when it is done.
     /// `squeeze` goes from 0, a plain file, to 1, the hourglass of the logo.
     static func menuBarImage(squeeze: CGFloat, done: Bool) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
-            drawMenuBar(squeeze: min(max(squeeze, 0), 1), done: done, in: bounds.insetBy(dx: 1, dy: 1))
+        // As big as the system icons beside it: the file is 12 points high in a 16 point image, with room around it.
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { bounds in
+            drawMenuBar(squeeze: min(max(squeeze, 0), 1), done: done, in: bounds.insetBy(dx: 1.15, dy: 1.15))
             return true
         }
         image.isTemplate = true
