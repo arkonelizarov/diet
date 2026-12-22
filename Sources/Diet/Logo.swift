@@ -129,7 +129,8 @@ enum Logo {
     /// down to the hourglass of the logo while it compresses, and shows a check mark on a plain file when it is done.
     /// `squeeze` goes from 0, the plump file, to 1, the hourglass.
     static func menuBarImage(squeeze: CGFloat, done: Bool) -> NSImage {
-        // As big as the marks of the other apps in the menu bar: the file is about 16 points high in an 18 point image.
+        // About as big as the system icons next to it: the file is about 14 points high in an 18 point image, so the plump
+        // file does not look larger than they do.
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
             drawMenuBar(squeeze: min(max(squeeze, 0), 1), done: done, in: bounds)
             return true
@@ -151,7 +152,7 @@ enum Logo {
     /// On a 160 grid with y going down, black, with the corner, the mountain and the check cleared out.
     private static func drawMenuBar(squeeze: CGFloat, done: Bool, in rect: CGRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        let grid: CGFloat = 160, scale = min(rect.width, rect.height) / grid
+        let grid: CGFloat = 160, scale = min(rect.width, rect.height) * 0.88 / grid
         context.saveGState()
         defer { context.restoreGState() }
         context.translateBy(x: rect.midX - grid * scale / 2, y: rect.midY + grid * scale / 2)
