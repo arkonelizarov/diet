@@ -1,0 +1,52 @@
+name: Diet
+options:
+  deploymentTarget: { macOS: "14.0" }
+  createIntermediateGroups: true
+configFiles: { Debug: Config/Signing.xcconfig, Release: Config/Signing.xcconfig }
+settings:
+  base:
+    ARCHS: arm64
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    # Grows with every build that is released, and never starts again.
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  DietCore:
+    type: library.static
+    platform: macOS
+    sources: [Sources/DietCore]
+    settings: { base: { DEFINES_MODULE: YES } }
+  Diet:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/Diet
+      - { path: Licenses/Lucide.txt, buildPhase: resources }
+    dependencies: [{ target: DietCore }]
+    info:
+      path: Config/Diet-Info.plist
+      properties:
+        CFBundleDisplayName: Diet
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        LSApplicationCategoryType: public.app-category.utilities
+        LSUIElement: true
+        NSHumanReadableCopyright: Copyright © 2026 Diet authors. MIT License.
+        DietTeam: $(DEVELOPMENT_TEAM)
+        DietUpdateRepository: $(DIET_UPDATE_REPOSITORY)
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: co.superdone.diet } }
+  DietCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/DietCoreTests]
+    dependencies: [{ target: DietCore }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGN_STYLE: Manual, CODE_SIGN_IDENTITY: "-", DEVELOPMENT_TEAM: "" } }
+schemes:
+  Diet:
+    build: { targets: { Diet: all } }
+  Tests:
+    build: { targets: { DietCoreTests: [test] } }
+    test: { targets: [DietCoreTests] }

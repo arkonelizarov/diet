@@ -1,0 +1,113 @@
+# Development
+
+You need Xcode and `brew install xcodegen`. Put your team into `Config/Local.xcconfig` (see `Config/Signing.xcconfig`).
+
+| Command | What it does |
+| --- | --- |
+| `scripts/build.sh` | Builds the app. Add `--install` to copy it to Applications, `--unsigned` to build without an Apple account. |
+| `scripts/build.sh --test` | Runs the tests. They write only into temporary folders and never touch `~/Diet`. |
+| `scripts/screenshot.sh OUTPUT.png [dark] [working] [done] …` | Draws the window off screen with made-up data. The options are listed in `scripts/screenshot/main.swift`. |
+| `scripts/build.sh --release` | Signs, notarizes and writes `build/Diet.dmg`, which people download, and `build/Diet.zip`, which updates use. Both hold the same app, and a release needs both. Keep `symbols/<build number>`: only with it can a crash report be read. |
+
+## Architecture
+
+Diet is one app in the menu bar, with the person's own rights. It has no helper process and no libraries of others: only
+Apple's ImageIO, Compression and Core Graphics.
+
+```mermaid
+flowchart LR
+    Person["The person"] -- "drops PNG files" --> App["Diet.app<br>the person's own rights"]
+    App -- "reads" --> Files["The dropped files"]
+    App -- "writes new copies" --> Folder["~/Diet"]
+    App -- "shows the new copies" --> Finder
+    App <-- "Auto-update, Auto-launch" --> Store["Diet's settings"]
+    App -- "new releases" --> GitHub
+```
+
+**Parts.** The window knows `AppModel`, `AppModel` knows the core, and the core knows neither.
+
+| Part | What it does |
+| --- | --- |
+| `DietApp`, `PanelView` | The icon, the window and what is in it, and dropping files on either |
+| `AppModel` | The queue of dropped files, the messages and the switches |
+| `Job` | One file: checks it, reads it, compresses it and saves the copy, within a time limit |
+| `Picture` | Checks a PNG and decodes it into pixels |
+| `Quantizer` | Chooses at most 256 colors and gives each pixel one of them |
+| `PNGWriter` | Writes a PNG with a palette |
+| `Compressor` | Decides between the palette copy, a plain lossless copy and none at all |
+| `Output` | Names the copy and saves it into `~/Diet` |
+| `OneCopy` | Lets only the copy that was started last run, for example not also one from Downloads |
+| `Updater` | Looks for a new version and installs it |
+| `Sources/DietCore` | Everything that can be decided and tested without a window or the real Mac |
+
+**Process.** A person starts Diet, or macOS at login. Nothing starts it again if it ends; files that were waiting are then simply
+not compressed, and the originals are never touched. After an update, a short `/bin/sh` script waits for the old copy to end and
+opens the new one.
+
+**Data.** Diet never changes or moves a file it is given. It only reads it, and writes a new file into `~/Diet`.
+
+| What | Where |
+| --- | --- |
+| The compressed copies | `~/Diet`, made by Diet with access for this person only (0700). Kept until the person deletes them |
+| `autoUpdate` | `~/Library/Preferences/co.superdone.diet.plist`. Whether new versions are installed |
+| `autoLaunch` | The same file. That Auto-launch was set once. Its real state is always asked from macOS |
+
+Other programs of the same person can change the settings file too, so nothing in it is trusted: a missing or wrong value counts
+as the default. Time Machine backs up both the folder and the file.
+
+**Network.** Only GitHub. Diet asks `github.com/<owner>/<repository>/releases/latest` where it leads, reads the version from that address and
+does not go there. The download starts at `github.com` too, and GitHub sends it on to its file server. `api.github.com` is not used: without an
+account it answers 60 questions an hour for everybody behind one address together. Images never leave the Mac.
+
+**Temporary files.** A copy is first written as `.diet-<random>` inside `~/Diet` and then renamed in one step, so a half-written image never has
+a real name. Diet deletes the temporary file on every error, and leftovers from a crash at its next start. An update is downloaded and unpacked in
+`Diet-update-…` in the person's own temporary folder, which is removed after the update and after every failure.
+
+**From start to end.** Of several copies only the one started last stays. Diet turns Auto-launch on at the very first start, but not while it runs
+from the disk image: then it asks to be moved. It removes leftover temporary files from `~/Diet`. Dropped files wait in a queue of at most 100 and
+are compressed one after another. When the queue is empty, Finder opens `~/Diet` with the new copies selected. A minute after the start, and then
+every hour, Diet looks for an update. It installs one only while it compresses nothing and its window is closed or untouched for five minutes.
+
+**Where data from others is checked.**
+
+| From | Checked in |
+| --- | --- |
+| A dropped file | `Job.swift` (a regular file, at most 50 MB, a time limit), then `Picture.swift` (signature, size from the header, whole chunks, one frame) |
+| The file name | `Output.safeStem` |
+| Its own settings | `AppModel.swift`, `AutoLaunch.swift` |
+| GitHub's answer | `Release.swift` |
+| The download | `Download.swift` and `Unpack.swift`, then `Signature.swift` and the version, twice |
+
+**Like the other Superdone apps.** `Unpack` is the same file in all of them, and `Reopen`, `Version`, `AutoLaunch` and `Updater` work the same way.
+
+**Decisions that are hard to undo.**
+
+- Diet writes its own PNG files. ImageIO can write a PNG with a palette, but refuses one with transparency, and most images that people
+  compress have some. The writer is small and tested: every file it writes is read back by ImageIO.
+- No libraries of others, such as libimagequant or pngquant. Their quality is a little higher, but each would need its own security review, its
+  own updates and a license of its own (libimagequant is GPL). Diet's own quantizer is near enough for images from the screen and design tools.
+- No helper process (XPC) to decode images. A damaged file would crash a helper instead of the app, but ImageIO already runs in every app, and Diet
+  checks each file before ImageIO reads it. If a crash in ImageIO ever shows up, a helper is the next step.
+- One folder, `~/Diet`, and no setting for it. The person always knows where the copies are.
+
+## How it works
+
+- **Checks before decoding.** A file must be a regular file of at most 50 MB with the PNG signature. Its width and height are read from the first
+  chunk, and an image of more than 16 megapixels is refused before anything is decoded. All chunks must be whole up to the last one, and an
+  animated PNG is refused.
+- **Pixels.** ImageIO decodes the image into 8-bit RGBA. A color profile in the file is kept; without one the image is taken as sRGB.
+- **Colors.** An image with at most 256 colors keeps them exactly. Otherwise Diet counts the colors in 2^19 boxes, splits them by median cut into
+  256 and refines them with three rounds of k-means. If any pixel is fully transparent, one color is fully transparent.
+- **Dithering.** Floyd–Steinberg at 80 % strength hides banding in gradients without much noise.
+- **Writing.** Bit depth 1, 2, 4 or 8, as few as the palette needs. Colors with transparency come first, so the `tRNS` chunk is short. The image data
+  is compressed with Apple's Compression framework (raw deflate) and given the zlib header and Adler-32 checksum by hand.
+- **Quality.** Diet measures the error of the palette without dithering as PSNR. Below 32 dB the palette copy would show visible changes, so Diet
+  writes the image losslessly instead. 32 dB was chosen on 22 test images: screenshots, icons, logos and a photo all passed above 36 dB, and images
+  with soft gradients over many colors fell below 32. A copy is kept only if it is at least 5 % smaller than the original.
+- **Names.** The copy gets the original's name, without path, control characters, `/`, `:`, invisible direction marks or a leading dot, and at most
+  200 bytes. If the name is taken, Diet adds a number: `logo 2.png`. It never replaces a file in `~/Diet`.
+- **Saving.** `~/Diet` is opened once without following a symbolic link, and every file is created and renamed inside that open folder, so a link
+  cannot send a copy elsewhere.
+- **Time.** One image may take 60 seconds. A photo of 2048 by 2048 pixels took about one second on a Mac with M3, most screenshots and icons less than a third of a second.
+- **The window** stays open when you click elsewhere, like Freeport's, because files are dragged into it from other apps. Escape or a click on
+  the icon closes it. It opens when a person opens Diet, but not at login or after an update.

@@ -1,0 +1,5 @@
+// Put your own values into Config/Local.xcconfig (not in git):
+//   DEVELOPMENT_TEAM = ABCDE12345
+// GitHub repository to install updates from; empty turns updates off.
+DIET_UPDATE_REPOSITORY = arkonelizarov/diet
+#include? "Local.xcconfig"
