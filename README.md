@@ -68,7 +68,7 @@ Photos with smooth gradients need many colors. Diet then keeps them all, and if 
 the image alone and tells you it is already small.
 
 **Does it need any permissions?**
-No.
+No. Every release passes its tests and a separate security review before it reaches you.
 
 ---
 
