@@ -14,6 +14,8 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
     private var watching: AnyCancellable?
     private var announcements = Announcements()
     private var shownMood: Logo.Mood?
+    /// Moves the menu bar logo while images are compressed.
+    private var squeezing: Timer?
 
     static func main() {
         OneCopy.keep([Bundle.main.bundleIdentifier ?? ""])
@@ -74,7 +76,8 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
         return false
     }
 
-    /// The logo squeezes while images are compressed and beams when they are done.
+    /// A plain picture file while Diet waits. It pulls its waist in, again and again, while images are compressed, and shows a
+    /// check mark when they are done.
     private func showLogo() {
         let (mood, label): (Logo.Mood, String) = switch model.status {
         case .ready: (.ready, "Diet")
@@ -83,8 +86,26 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
         }
         guard mood != shownMood else { return }
         shownMood = mood
-        item.button?.image = Logo.menuBarImage(mood)
         item.button?.setAccessibilityLabel(label)
+        squeezing?.invalidate()
+        squeezing = nil
+        switch mood {
+        case .ready: item.button?.image = Logo.menuBarImage(squeeze: 0, done: false)
+        case .done: item.button?.image = Logo.menuBarImage(squeeze: 1, done: true)
+        case .working where NSWorkspace.shared.accessibilityDisplayShouldReduceMotion:
+            item.button?.image = Logo.menuBarImage(squeeze: 1, done: false)
+        case .working:
+            let start = ProcessInfo.processInfo.systemUptime
+            let timer = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    let squeeze = Logo.squeeze(after: ProcessInfo.processInfo.systemUptime - start)
+                    self?.item.button?.image = Logo.menuBarImage(squeeze: squeeze, done: false)
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            squeezing = timer
+            timer.fire()
+        }
     }
 
     /// VoiceOver says by itself what has changed, while the window shows it.

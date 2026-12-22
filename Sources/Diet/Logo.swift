@@ -1,20 +1,19 @@
 import AppKit
 
-/// The Diet logo: a picture file with a waist like an hourglass. It squeezes harder while it compresses and beams when it is done.
-/// Shared by the app icon and the menu bar. Drawn on a grid with y going down, like the SVG it was designed in.
+/// The Diet logo: a picture file with a waist like an hourglass. The app icon has a face; the menu bar has a plain file that
+/// squeezes itself while Diet compresses. Drawn on grids with y going down, like the SVG it was designed in.
 enum Logo {
     enum Mood { case ready, working, done }
 
     /// The flat colour of superdone.co.
     static let lime = NSColor(srgbRed: 208 / 255, green: 1, blue: 0, alpha: 1)
 
-    /// The sizes of one drawing: the app icon on an 824 grid, the menu bar on its own simpler 160 grid.
+    /// The sizes of the app icon on an 824 grid.
     private struct Style {
         var grid: CGFloat
         var left, top, right, bottom, corner, outline, cornerLine: CGFloat
         var waist: [Mood: CGFloat]
         var eyeY, eyeX, eyeGap, eye, eyeLine: CGFloat
-        /// No mouth in the menu bar: it would be a blur.
         var mouth: (y: CGFloat, half: CGFloat, line: CGFloat)?
         var mountain: (x: CGFloat, base: CGFloat, width: CGFloat, height: CGFloat, outline: CGFloat)
         /// The mountain is a little narrower while the waist is pulled in.
@@ -27,13 +26,6 @@ enum Logo {
         eyeY: 330, eyeX: 402, eyeGap: 50, eye: 26, eyeLine: 22,
         mouth: (y: 382, half: 50, line: 22),
         mountain: (x: 412, base: 586, width: 200, height: 80, outline: 10), squeezedMountain: 180)
-
-    private static let menuBar = Style(
-        grid: 160, left: 16, top: 8, right: 144, bottom: 152, corner: 34, outline: 10, cornerLine: 11,
-        waist: [.ready: 50, .working: 66, .done: 50],
-        eyeY: 50, eyeX: 74, eyeGap: 24, eye: 13, eyeLine: 11,
-        mouth: nil,
-        mountain: (x: 80, base: 144, width: 76, height: 30, outline: 4), squeezedMountain: 66)
 
     /// Draws into `rect` of the current context. `cut` is the colour of the eyes, the corner and the mountain; nil cuts them out.
     private static func draw(_ mood: Mood, _ style: Style, in rect: CGRect, color: NSColor, cut: NSColor?) {
@@ -133,14 +125,85 @@ enum Logo {
         context.drawPath(using: .fillStroke)
     }
 
-    /// A template image, so macOS tints it for light and dark menu bars. Its own simpler drawing for 16 points.
-    static func menuBarImage(_ mood: Mood) -> NSImage {
+    /// The menu bar mark: no face, which would be a blur at 16 points. A plain picture file while Diet waits; it pulls its
+    /// waist in, like the logo, while it compresses, and shows a check mark when it is done.
+    /// `squeeze` goes from 0, a plain file, to 1, the hourglass of the logo.
+    static func menuBarImage(squeeze: CGFloat, done: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
-            draw(mood, menuBar, in: bounds.insetBy(dx: 1, dy: 1), color: .black, cut: nil)
+            drawMenuBar(squeeze: min(max(squeeze, 0), 1), done: done, in: bounds.insetBy(dx: 1, dy: 1))
             return true
         }
         image.isTemplate = true
         return image
+    }
+
+    /// Pulls in within half a second, then lets go a little and pulls in again, once a second.
+    static func squeeze(after seconds: TimeInterval) -> CGFloat {
+        let first = 0.5
+        if seconds < first {
+            let t = seconds / first
+            return t * t * (3 - 2 * t)
+        }
+        return 0.75 + 0.25 * cos(2 * .pi * (seconds - first) / 1.0)
+    }
+
+    /// On a 160 grid with y going down, black, with the corner, the mountain and the check cleared out.
+    private static func drawMenuBar(squeeze: CGFloat, done: Bool, in rect: CGRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let grid: CGFloat = 160, scale = min(rect.width, rect.height) / grid
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.translateBy(x: rect.midX - grid * scale / 2, y: rect.midY + grid * scale / 2)
+        context.scaleBy(x: scale, y: -scale)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        context.setFillColor(NSColor.black.cgColor)
+        context.setStrokeColor(NSColor.black.cgColor)
+
+        let left: CGFloat = 24, top: CGFloat = 10, right: CGFloat = 136, bottom: CGFloat = 150, corner: CGFloat = 34
+        let waist = 46 * squeeze, middle = (top + bottom) / 2
+        let body = CGMutablePath()
+        body.move(to: CGPoint(x: left, y: top))
+        body.addLine(to: CGPoint(x: right - corner, y: top))
+        body.addLine(to: CGPoint(x: right, y: top + corner))
+        body.addQuadCurve(to: CGPoint(x: right, y: bottom), control: CGPoint(x: right - waist, y: middle))
+        body.addLine(to: CGPoint(x: left, y: bottom))
+        body.addQuadCurve(to: CGPoint(x: left, y: top), control: CGPoint(x: left + waist, y: middle))
+        body.closeSubpath()
+        context.setLineWidth(8)
+        context.addPath(body)
+        context.drawPath(using: .fillStroke)
+
+        context.setBlendMode(.clear)
+        // The folded corner.
+        let fold = CGMutablePath()
+        fold.addLines(between: [CGPoint(x: right - corner, y: top), CGPoint(x: right - corner, y: top + corner), CGPoint(x: right, y: top + corner)])
+        context.setLineWidth(10)
+        context.addPath(fold)
+        context.strokePath()
+
+        if done {
+            let check = CGMutablePath()
+            check.addLines(between: [CGPoint(x: 52, y: 100), CGPoint(x: 72, y: 120), CGPoint(x: 108, y: 82)])
+            context.setLineWidth(16)
+            context.addPath(check)
+            context.strokePath()
+        } else {
+            // A picture: a mountain, a little narrower as the waist comes in.
+            let width = 84 - 18 * squeeze, x: CGFloat = 80, base: CGFloat = 142, height: CGFloat = 36
+            let mountain = CGMutablePath()
+            mountain.addLines(between: [
+                CGPoint(x: x - width / 2, y: base), CGPoint(x: x - width / 8, y: base - height),
+                CGPoint(x: x + width / 10, y: base - height * 0.55), CGPoint(x: x + width / 4, y: base - height * 0.8),
+                CGPoint(x: x + width / 2, y: base),
+            ])
+            mountain.closeSubpath()
+            context.setLineWidth(4)
+            context.addPath(mountain)
+            context.drawPath(using: .fillStroke)
+            // And a sun, while there is room for it.
+            context.fillEllipse(in: CGRect(x: 92 - 6 * squeeze, y: 54, width: 20, height: 20))
+        }
     }
 
     /// App icon on Apple's 1024 grid (824 pt body).
