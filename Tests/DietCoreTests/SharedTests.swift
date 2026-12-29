@@ -409,6 +409,17 @@ final class ReopenTests: XCTestCase {
         XCTAssertEqual(result.status, 0)
     }
 
+    private static func isListed(_ pid: Int32) -> Bool {
+        let ps = Process()
+        ps.executableURL = URL(filePath: "/bin/ps")
+        ps.arguments = ["-o", "args=", "-p", String(pid)]
+        let out = Pipe()
+        (ps.standardOutput, ps.standardError) = (out, FileHandle.nullDevice)
+        guard (try? ps.run()) != nil else { return false }
+        ps.waitUntilExit()
+        return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).hasSuffix(" --mcp\n")
+    }
+
     /// After an update the script waits for the new app. A program that Claude started has the same name and is not it.
     func testDoesNotTakeClaudesProgramForTheApp() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "DietTests-\(UUID().uuidString)")
@@ -416,7 +427,9 @@ final class ReopenTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // A short name of its own, so that a real Diet on this Mac does not count.
         let name = "DietT\(Int.random(in: 1000...9999))", program = folder.appending(path: name)
-        try FileManager.default.copyItem(at: URL(filePath: "/bin/sh"), to: program)
+        // A link, not a copy: macOS stops a copy of /bin/sh, which loses its platform signature. The process takes the
+        // link's name.
+        try FileManager.default.createSymbolicLink(at: program, withDestinationURL: URL(filePath: "/bin/sh"))
         func isRunning() throws -> Bool {
             let shell = Process()
             shell.executableURL = URL(filePath: "/bin/sh")
@@ -437,12 +450,19 @@ final class ReopenTests: XCTestCase {
         // A shell under that name, waiting; what follows the command is only its name for itself.
         let claude = try start(["-c", "sleep 30; :", "--mcp"])
         defer { claude.terminate() }
-        usleep(200_000)
+        // Wait until it is listed, so that the next check really looks at it.
+        for _ in 0..<50 where !Self.isListed(claude.processIdentifier) { usleep(100_000) }
+        XCTAssertTrue(Self.isListed(claude.processIdentifier))
         XCTAssertFalse(try isRunning(), "Claude's program is not the app")
         let app = try start(["-c", "sleep 30; :", "--quietly"])
         defer { app.terminate() }
-        usleep(200_000)
-        XCTAssertTrue(try isRunning(), "the app counts, also next to Claude's program")
+        // Under load the new process may take a while to be listed.
+        var seen = false
+        for _ in 0..<50 where !seen {
+            seen = try isRunning()
+            if !seen { usleep(100_000) }
+        }
+        XCTAssertTrue(seen, "the app counts, also next to Claude's program")
         XCTAssertEqual(Reopen.isRunning, Reopen.isRunning(named: "Diet"))
     }
 }
