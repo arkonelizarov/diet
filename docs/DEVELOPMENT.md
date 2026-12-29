@@ -73,6 +73,7 @@ opens the new one.
 | `autoLaunch` | The same file. That Auto-launch was set once. Its real state is always asked from macOS |
 | `shortcut` | The same file. The keys that open the window, as JSON; empty when turned off, missing for ⌃⌥⌘D. Unreadable data turns the shortcut off |
 | `claudeAccess` | The same file. Whether Claude may use Diet; only a real `true` counts. Read again before every request |
+| `claudeConnectShown` | The same file. That Show How was pressed, so "Now connect Claude to Diet" is not shown again. Removed whenever access is turned on or off |
 | The list for Claude | `~/Library/Application Support/co.superdone.diet/history.json` (0600, folder 0700), with `history.lock` and `update.lock` beside it. At most 200 entries and 30 days; erased when access is turned off |
 
 Other programs of the same person can change the settings file too, so nothing in it is trusted: a missing or wrong value counts

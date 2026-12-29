@@ -133,13 +133,14 @@ private struct DropZone: View {
     @State private var isHovered = false
 
     /// What the area shows, the first that applies.
-    private enum Shows { case dragging(DropCheck), working(String, Double), problem(Notice), done(Batch.Summary), ready }
+    private enum Shows { case dragging(DropCheck), working(String, Double), problem(Notice), done(Batch.Summary), connect, ready }
 
     private var shows: Shows {
         if let dragging { return .dragging(dragging) }
         if case .working(let progress, let share) = model.status { return .working(progress, share) }
         if let message = model.message { return .problem(message) }
         if case .done(let summary) = model.status { return .done(summary) }
+        if model.showsConnect { return .connect }
         return .ready
     }
 
@@ -167,6 +168,7 @@ private struct DropZone: View {
         .modifier(DropTarget(model: model, dragging: $dragging))
         .accessibilityLabel(spoken)
         .accessibilityHint("Chooses PNG images to compress.")
+        .accessibilityAction(named: "Show How") { if case .connect = shows { model.showConnectHelp() } }
     }
 
     // MARK: - What is in it
@@ -195,6 +197,8 @@ private struct DropZone: View {
             row(DietFile(mark: notice.isGood ? .check : .cross).foregroundStyle(.secondary), notice)
         case .done(let summary):
             Result(summary: summary, number: number)
+        case .connect:
+            row(DietFile(mark: .check).foregroundStyle(.secondary), ConnectHint.notice)
         }
     }
 
@@ -213,6 +217,12 @@ private struct DropZone: View {
                 }
                 if let detail = notice.detail {
                     Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if let button = notice.button {
+                    Button(button) { model.showConnectHelp() }
+                        .controlSize(.small)
+                        .padding(.top, 4)
+                        .accessibilityHint("Opens how to connect Claude to Diet, on superdone.co.")
                 }
             }
             Spacer(minLength: 0)
@@ -233,6 +243,7 @@ private struct DropZone: View {
         case .dragging(let check): check.notice.spoken
         case .working(let progress, _): "Compressing \(progress)"
         case .problem(let notice): notice.spoken
+        case .connect: ConnectHint.notice.spoken
         case .done(let summary): summary.spoken
         }
     }

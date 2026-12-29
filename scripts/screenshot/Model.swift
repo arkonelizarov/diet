@@ -13,6 +13,7 @@ import DietCore
     @Published var message: Notice?
     @Published var autoLaunch = true
     @Published var claudeAccess = false
+    @Published var showsConnect = false
     @Published var autoUpdate = true
     @Published var updateNote: String?
 
@@ -37,7 +38,7 @@ import DietCore
         if arguments.contains("off") { (autoLaunch, autoUpdate) = (false, false) }
         if arguments.contains("claude") {
             claudeAccess = true
-            message = Notice("Claude can use Diet now", detail: "Image names go to its AI service.", isGood: true)
+            showsConnect = true
         }
     }
 
@@ -52,4 +53,5 @@ import DietCore
     func openFolder() {}
     func setAutoLaunch(_ on: Bool) { autoLaunch = on }
     func setClaudeAccess(_ on: Bool) { claudeAccess = on }
+    func showConnectHelp() { showsConnect = false }
 }

@@ -131,3 +131,27 @@ final class ClaudeToolsTests: XCTestCase {
         XCTAssertEqual(tools.map(\.name), ["compress_images", "list_compressed", "check_for_update", "update"])
     }
 }
+
+final class ConnectHintTests: XCTestCase {
+    func testShowsUntilTheHelpIsOpenedOrAccessIsTurnedOff() throws {
+        let name = "co.example.hint-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let hint = ConnectHint(defaults)
+        XCTAssertFalse(hint.isShown(accessOn: false), "never while access is off")
+        hint.accessChanged()
+        XCTAssertTrue(hint.isShown(accessOn: true))
+        // At every opening of the window, still.
+        XCTAssertTrue(ConnectHint(defaults).isShown(accessOn: true))
+        hint.helpShown()
+        XCTAssertFalse(hint.isShown(accessOn: true))
+        // Turned off and on again: back.
+        hint.accessChanged()
+        XCTAssertFalse(hint.isShown(accessOn: false))
+        hint.accessChanged()
+        XCTAssertTrue(hint.isShown(accessOn: true))
+        XCTAssertEqual(ConnectHint.help.absoluteString, "https://superdone.co/diet#claude")
+        XCTAssertEqual(ConnectHint.notice.title, "Now connect Claude to Diet")
+        XCTAssertEqual(ConnectHint.notice.button, "Show How")
+    }
+}

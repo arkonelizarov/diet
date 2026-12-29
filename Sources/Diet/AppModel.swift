@@ -33,6 +33,8 @@ final class AppModel: ObservableObject {
 
     /// Claude may compress images and update Diet. Off until the person turns it on; turning it off erases the list.
     @Published private(set) var claudeAccess = false
+    /// "Now connect Claude to Diet", until the help is opened or access is turned off.
+    @Published private(set) var showsConnect = false
     private let history = History.standard(bundleID: Bundle.main.bundleIdentifier ?? "")
     private var askedForUpdate: NSObjectProtocol?
     private var lastAsked: ContinuousClock.Instant?
@@ -186,8 +188,17 @@ final class AppModel: ObservableObject {
     private func readAccess() -> Bool {
         let isOn = ClaudeAccess.isOn(bundleID: Bundle.main.bundleIdentifier ?? "")
         if claudeAccess != isOn { claudeAccess = isOn }
+        let connect = ConnectHint(defaults).isShown(accessOn: isOn)
+        if showsConnect != connect { showsConnect = connect }
         if !isOn { history.erase() }
         return isOn
+    }
+
+    /// "Show How": the help on the website, how to connect Claude.
+    func showConnectHelp() {
+        ConnectHint(defaults).helpShown()
+        readAccess()
+        NSWorkspace.shared.open(ConnectHint.help)
     }
 
     /// Claude asked for an update: installed by the usual rules, also with Auto-update off, while access stays on.
@@ -203,11 +214,14 @@ final class AppModel: ObservableObject {
 
     func setClaudeAccess(_ on: Bool) {
         defaults.set(on, forKey: ClaudeAccess.key)
+        ConnectHint(defaults).accessChanged()
         let isOn = readAccess()
         if isOn != on {
             message = Notice("Could not change Claude access", detail: "Diet could not save the setting. It stays \(isOn ? "on" : "off").")
         } else if on {
-            message = Notice("Claude can use Diet now", detail: "Image names go to its AI service.", isGood: true)
+            // The line under the icons says what to do next; it stays until the help is opened.
+            message = nil
+            if case .done = status { clear() }
         } else {
             message = Notice("Claude access is off", detail: "Its list of compressed images is erased.", isGood: true)
         }

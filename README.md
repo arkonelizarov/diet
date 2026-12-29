@@ -66,6 +66,9 @@ While access is on, Diet keeps a list of what it compressed for the last 30 days
 answer what was done. Turning access off erases that list and makes every request fail until you turn it on again.
 After an update, type `/mcp` in Claude Code to reconnect Diet.
 
+Step-by-step help, with what to do if Claude does not find Diet: [superdone.co/diet#claude](https://superdone.co/diet#claude).
+The Show How button in the Diet window opens the same page.
+
 What each tool does is listed in [docs/mcp-tools.json](docs/mcp-tools.json).
 
 ## Questions
