@@ -31,11 +31,17 @@ public enum Job {
         }
     }
 
-    /// Only a file, and no more of it than an image may have.
+    /// Only a file, and no more of it than an image may have. Opened once, without following a link in its last part, and
+    /// checked and read through the same opening, so that nothing can be put in its place between the two.
     static func read(_ file: URL) throws(Failure) -> Data {
-        guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), values.isRegularFile == true else { throw .notPNG }
-        guard let size = values.fileSize, size <= Picture.maxBytes else { throw .tooLarge }
-        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { throw .damaged }
+        // Not blocking, so that a pipe in its place cannot keep it waiting.
+        let handle = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard handle >= 0 else { throw errno == EACCES || errno == EPERM ? .damaged : .notPNG }
+        defer { close(handle) }
+        var info = stat()
+        guard fstat(handle, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw .notPNG }
+        guard info.st_size <= Picture.maxBytes else { throw .tooLarge }
+        guard let data = try? FileHandle(fileDescriptor: handle, closeOnDealloc: false).read(upToCount: Picture.maxBytes + 1) else { throw .damaged }
         // It may have grown since it was looked at.
         guard data.count <= Picture.maxBytes else { throw .tooLarge }
         return data

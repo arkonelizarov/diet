@@ -3,7 +3,7 @@ import DietCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum FooterItem { case folder, shortcut, launch, update, quit }
+enum FooterItem { case folder, shortcut, claude, launch, update, quit }
 
 struct PanelView: View {
     @ObservedObject var model: AppModel
@@ -43,9 +43,13 @@ struct PanelView: View {
                 .padding(-5)
                 .accessibilityLabel("Keyboard shortcut")
                 .accessibilityValue(model.isRecording ? "Press new keys" : model.shortcut?.text ?? "Off")
-            Spacer().overlay(alignment: [.folder, .shortcut].contains(hovered) || model.isRecording ? .leading : .trailing) { tip }
+            Spacer()
             // 16 points between the icons: each has 5 more on every side to click.
             HStack(spacing: 6) {
+                button(.claude, model.claudeAccess ? .claudeOn : .claudeOff, isOn: model.claudeAccess) { model.setClaudeAccess(!model.claudeAccess) }
+                    .accessibilityLabel("Claude access")
+                    .accessibilityValue(model.claudeAccess ? "On" : "Off")
+                    .accessibilityHint("Lets Claude compress images, list them and update Diet. Image names go to its AI service; turning it off erases that list.")
                 button(.launch, model.autoLaunch ? .launchOn : .launchOff, isOn: model.autoLaunch) { model.setAutoLaunch(!model.autoLaunch) }
                     .accessibilityLabel("Auto-launch")
                     .accessibilityValue(model.autoLaunch ? "On" : "Off")
@@ -61,6 +65,10 @@ struct PanelView: View {
             .padding(.vertical, -6.5)
         }
         .font(.system(size: 13, weight: .medium))
+        // Just above the icons, on the side of the one under the pointer, so it never covers an icon.
+        .overlay(alignment: isTipLeading ? .topLeading : .topTrailing) {
+            tip.alignmentGuide(.top) { $0[.bottom] + 2 }
+        }
         .onDisappear { hovered = nil }
     }
 
@@ -73,7 +81,7 @@ struct PanelView: View {
         .onHover { hover(item, $0) }
     }
 
-    /// Shown at once, unlike the system tooltip, which waits. It uses the free space next to the icons, so it covers nothing.
+    /// Shown at once, unlike the system tooltip, which waits.
     @ViewBuilder private var tip: some View {
         if let tipText {
             Text(tipText)
@@ -90,6 +98,8 @@ struct PanelView: View {
         }
     }
 
+    private var isTipLeading: Bool { [.folder, .shortcut].contains(hovered) || model.isRecording }
+
     private var tipText: String? {
         if model.isRecording { return "Press new keys · ⌫ turns off" }
         switch hovered {
@@ -98,6 +108,7 @@ struct PanelView: View {
         }
         return switch hovered {
         case .folder: "Open \(model.folderPath)"
+        case .claude: model.claudeAccess ? "Claude access on. Turning it off erases its list" : "Claude access off"
         case .launch: "Auto-launch \(model.autoLaunch ? "on" : "off")"
         case .update where model.autoUpdate && model.updateNote != nil: model.updateNote
         case .update: ["Auto-update \(model.autoUpdate ? "on" : "off")", version].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -181,7 +192,7 @@ private struct DropZone: View {
                 }
             }
         case .problem(let notice):
-            row(DietFile(mark: .cross).foregroundStyle(.secondary), notice)
+            row(DietFile(mark: notice.isGood ? .check : .cross).foregroundStyle(.secondary), notice)
         case .done(let summary):
             Result(summary: summary, number: number)
         }

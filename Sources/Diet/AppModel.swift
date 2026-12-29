@@ -31,6 +31,11 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Claude may compress images and update Diet. Off until the person turns it on; turning it off erases the list.
+    @Published private(set) var claudeAccess = false
+    private let history = History.standard(bundleID: Bundle.main.bundleIdentifier ?? "")
+    private var askedForUpdate: NSObjectProtocol?
+
     private let defaults: UserDefaults
     private let output = Output.standard
     private let isPassing = Place.isPassing(Bundle.main.bundleURL)
@@ -54,8 +59,7 @@ final class AppModel: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         autoUpdate = defaults.object(forKey: "autoUpdate") as? Bool ?? true
-        func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
-        updater = Updater(repository: info("DietUpdateRepository"), team: info("DietTeam"))
+        updater = Updater()
     }
 
     /// `mayRestart` says whether an update would disturb nobody, also given whether images are being compressed.
@@ -65,6 +69,11 @@ final class AppModel: ObservableObject {
         shortcut = SystemKeys.saved(defaults.object(forKey: "shortcut"), standard: Shortcut.standard)
         listen()
         output.removeLeftovers()
+        claudeAccess = ClaudeAccess.isOn(defaults.object(forKey: ClaudeAccess.key))
+        // From the program that Claude started. It says nothing but "now", and is followed only while access is on.
+        askedForUpdate = DistributedNotificationCenter.default().addObserver(forName: ClaudeMode.updateNow, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateAsked() }
+        }
         updater.onNote = { [weak self] in self?.updateNote = $0 }
         updater.start(isEnabled: { [weak self] in self?.autoUpdate ?? false }, mayRestart: { [weak self] in mayRestart(self?.isCompressing ?? false) })
     }
@@ -72,6 +81,7 @@ final class AppModel: ObservableObject {
     /// The window opens. Auto-launch may have been changed in System Settings meanwhile.
     func opened() {
         autoLaunch = MainApp().state == .on
+        readAccess()
         if message == nil, isPassing { message = Notice("Move Diet to Applications", detail: "It runs from the disk image now.") }
     }
 
@@ -95,7 +105,9 @@ final class AppModel: ObservableObject {
         while !waiting.isEmpty {
             let file = waiting.removeFirst()
             status = .working(batch.progress(of: file), share: batch.share)
-            batch.record(await Job.run(file, output: output), for: file)
+            let result = await Job.run(file, output: output)
+            batch.record(result, for: file)
+            if readAccess() { history.add(History.Entry(result, for: file)) }
         }
         isCompressing = false
         let finished = batch
@@ -163,6 +175,36 @@ final class AppModel: ObservableObject {
     private func listen() {
         if !listener.listen(for: isRecording ? nil : shortcut), let shortcut {
             message = Notice("\(shortcut.text) is taken", detail: "macOS or another app uses it. Click the keyboard to choose other keys.")
+        }
+    }
+
+    // MARK: - Claude
+
+    /// What is written, read again: also changed by `defaults write`, and the window shows only what is true.
+    @discardableResult
+    private func readAccess() -> Bool {
+        let isOn = ClaudeAccess.isOn(bundleID: Bundle.main.bundleIdentifier ?? "")
+        if claudeAccess != isOn { claudeAccess = isOn }
+        if !isOn { history.erase() }
+        return isOn
+    }
+
+    /// Claude asked for an update: installed by the usual rules, also with Auto-update off, while access stays on.
+    private func updateAsked() {
+        guard readAccess() else { return }
+        let updater = updater, stillOn: @MainActor () -> Bool = { [weak self] in self?.readAccess() ?? false }
+        Task { await updater.check(asked: stillOn) }
+    }
+
+    func setClaudeAccess(_ on: Bool) {
+        defaults.set(on, forKey: ClaudeAccess.key)
+        let isOn = readAccess()
+        if isOn != on {
+            message = Notice("Could not change Claude access", detail: "Diet could not save the setting. It stays \(isOn ? "on" : "off").")
+        } else if on {
+            message = Notice("Claude can use Diet now", detail: "Image names go to its AI service.", isGood: true)
+        } else {
+            message = Notice("Claude access is off", detail: "Its list of compressed images is erased.", isGood: true)
         }
     }
 

@@ -10,7 +10,7 @@ Drop a PNG on Diet, and a much smaller copy appears in Finder.
 
 ### [Download for Mac](https://github.com/arkonelizarov/diet/releases/latest/download/Diet.dmg)
 
-<img src="docs/screenshot.png" width="410" alt="The Diet window after compressing logo.png: the file went from 18 KB to 7 KB, −61%, 11 KB lighter, with a button to clear it, and the folder, keyboard shortcut, Auto-launch, Auto-update and Quit buttons below">
+<img src="docs/screenshot.png" width="410" alt="The Diet window after compressing logo.png: the file went from 18 KB to 7 KB, −61%, 11 KB lighter, with a button to clear it, and the folder, keyboard shortcut, Claude access, Auto-launch, Auto-update and Quit buttons below">
 
 </div>
 
@@ -46,6 +46,27 @@ How it picks the colors, checks the result and writes the file, step by step: [H
 Diet needs a Mac with Apple silicon and macOS 14 or later.
 
 To remove it, quit Diet and move it to the Trash. Your copies stay in `~/Diet`, and a small settings file in `~/Library/Preferences`.
+
+## Use with Claude
+
+Claude Code can compress images with Diet, tell you where the copies are, list what Diet compressed and update Diet.
+Everything still happens on your Mac.
+
+1. Click the robot at the bottom of the Diet window to turn on Claude access. It is off until you do.
+2. In Terminal, run:
+
+```bash
+claude mcp add --scope user diet -- /Applications/Diet.app/Contents/MacOS/Diet --mcp
+```
+
+3. Ask Claude, for example: "Compress the PNGs on my Desktop with Diet and tell me where they are."
+
+What Claude reads goes to its AI service, such as image names and where the copies are, never the images themselves.
+While access is on, Diet keeps a list of what it compressed for the last 30 days, at most 200 images, so Claude can
+answer what was done. Turning access off erases that list and makes every request fail until you turn it on again.
+After an update, type `/mcp` in Claude Code to reconnect Diet.
+
+What each tool does is listed in [docs/mcp-tools.json](docs/mcp-tools.json).
 
 ## Questions
 

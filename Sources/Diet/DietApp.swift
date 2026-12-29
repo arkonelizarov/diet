@@ -18,6 +18,14 @@ final class DietApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDraggi
     private var squeezing: Timer?
 
     static func main() {
+        // First of all: Claude's program gets no icon, no window and no other copy closed.
+        switch MCPMode.asked(CommandLine.arguments) {
+        case .yes: MCPMode.run { ClaudeMode.app() }
+        case .wrongly:
+            FileHandle.standardError.write(Data("Diet: --mcp takes no other arguments.\n".utf8))
+            exit(64)
+        case .no: break
+        }
         OneCopy.keep([Bundle.main.bundleIdentifier ?? ""])
         NSApplication.shared.delegate = shared
         NSApplication.shared.setActivationPolicy(.accessory)
