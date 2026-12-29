@@ -109,7 +109,7 @@ struct PanelView: View {
         }
         return switch hovered {
         case .folder: "Open \(model.folderPath)"
-        case .claude: model.claudeAccess ? "Claude access on. Turning it off erases its list" : "Claude access off"
+        case .claude: model.claudeAccess ? "Claude access on. Turning it off erases its list" : "Turn on Claude access. Image names go to its AI service."
         case .launch: "Auto-launch \(model.autoLaunch ? "on" : "off")"
         case .update where model.autoUpdate && model.updateNote != nil: model.updateNote
         case .update: ["Auto-update \(model.autoUpdate ? "on" : "off")", version].filter { !$0.isEmpty }.joined(separator: ", ")
