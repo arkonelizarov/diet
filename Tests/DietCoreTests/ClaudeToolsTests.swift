@@ -69,6 +69,25 @@ final class ClaudeToolsTests: XCTestCase {
         XCTAssertEqual(ended.content["not_started"], .int(4))
     }
 
+    /// Access turned off, and the list erased, while the first image is compressed: nothing is written afterwards.
+    func testWritesNothingOnceAccessIsTurnedOff() async throws {
+        let history = History(folder: place.appending(path: "support"))
+        history.add(History.Entry(when: Date(), name: "before.png", result: .alreadySmall))
+        var allowed = true
+        _ = await DietTools.compress(["/a.png", "/b.png"], history: history, isAllowed: { allowed }, isStopped: { !allowed }) { _ in
+            allowed = false
+            history.erase()
+            return .alreadySmall
+        }
+        XCTAssertEqual(history.entries(), [])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: history.file.path))
+        // Not even the folder is made again.
+        history.add(History.Entry(when: Date(), name: "c.png", result: .alreadySmall), isAllowed: { false })
+        try FileManager.default.removeItem(at: history.folder)
+        history.add(History.Entry(when: Date(), name: "c.png", result: .alreadySmall), isAllowed: { false })
+        XCTAssertFalse(FileManager.default.fileExists(atPath: history.folder.path))
+    }
+
     func testSaysSavedOnlyForACopyThatIsThere() async {
         let missing = place.appending(path: "gone.png")
         let result = await DietTools.compress(["/a.png"], history: nil, isStopped: { false }) { _ in .saved(missing, before: 10, after: 5) }

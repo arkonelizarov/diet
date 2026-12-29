@@ -47,7 +47,7 @@ public enum DietTools {
 
     /// One file after the other. Before each new one: is it stopped, and is the time up?
     @MainActor
-    public static func compress(_ paths: [String], history: History?, isStopped: () -> Bool, limit: Duration = timeLimit,
+    public static func compress(_ paths: [String], history: History?, isAllowed: () -> Bool = { true }, isStopped: () -> Bool, limit: Duration = timeLimit,
                                 job: (URL) async -> Job.Result) async -> MCPResult {
         let clock = ContinuousClock(), deadline = clock.now + limit
         var outcomes: [Outcome] = []
@@ -61,7 +61,7 @@ public enum DietTools {
             var result = await job(file)
             // Said only once the copy is read back.
             if case .saved(let copy, _, let after) = result, !isWhole(copy, size: after) { result = .failed(.cannotSave) }
-            history?.add(History.Entry(result, for: file))
+            history?.add(History.Entry(result, for: file), isAllowed: isAllowed)
             switch result {
             case .saved(let copy, let before, let after):
                 outcomes.append(Outcome(name: name, result: "saved", fields: ["copy": .string(copy.path), "before_bytes": .int(before),

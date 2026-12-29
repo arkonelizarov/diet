@@ -54,10 +54,13 @@ public struct History: Sendable {
     public func entries(now: Date = Date()) -> [Entry] { Self.fresh(read(), now: now).reversed() }
 
     /// Adds one under the lock, reading the list again first: the app or another program may have added one meanwhile.
+    /// `isAllowed` is asked under the lock, right before writing: access may have been turned off, and the list erased,
+    /// while the image was compressed.
     @discardableResult
-    public func add(_ entry: Entry, now: Date = Date()) -> Bool {
-        guard makeFolder(), let held = FileLock(lock) else { return false }
+    public func add(_ entry: Entry, now: Date = Date(), isAllowed: () -> Bool = { true }) -> Bool {
+        guard isFolder || isAllowed(), makeFolder(), let held = FileLock(lock) else { return false }
         defer { withExtendedLifetime(held) {} }
+        guard isAllowed() else { return false }
         let list = Self.fresh(read() + [entry], now: now)
         return write(list)
     }

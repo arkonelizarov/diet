@@ -35,6 +35,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var claudeAccess = false
     private let history = History.standard(bundleID: Bundle.main.bundleIdentifier ?? "")
     private var askedForUpdate: NSObjectProtocol?
+    private var lastAsked: ContinuousClock.Instant?
 
     private let defaults: UserDefaults
     private let output = Output.standard
@@ -107,7 +108,7 @@ final class AppModel: ObservableObject {
             status = .working(batch.progress(of: file), share: batch.share)
             let result = await Job.run(file, output: output)
             batch.record(result, for: file)
-            if readAccess() { history.add(History.Entry(result, for: file)) }
+            history.add(History.Entry(result, for: file), isAllowed: { ClaudeAccess.isOn(bundleID: Bundle.main.bundleIdentifier ?? "") })
         }
         isCompressing = false
         let finished = batch
@@ -190,8 +191,12 @@ final class AppModel: ObservableObject {
     }
 
     /// Claude asked for an update: installed by the usual rules, also with Auto-update off, while access stays on.
+    /// At most once a minute, so that a flood of requests does not send Diet to GitHub each time.
     private func updateAsked() {
+        let clock = ContinuousClock()
+        if let last = lastAsked, clock.now - last < ClaudeUpdate.checkPause { return }
         guard readAccess() else { return }
+        lastAsked = clock.now
         let updater = updater, stillOn: @MainActor () -> Bool = { [weak self] in self?.readAccess() ?? false }
         Task { await updater.check(asked: stillOn) }
     }

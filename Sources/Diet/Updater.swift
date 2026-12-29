@@ -49,12 +49,14 @@ struct UpdateSteps: Sendable {
         return SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess
     }
 
-    /// Swaps the app in one step, under the lock.
-    func replace(with app: URL) throws {
+    /// Swaps the app in one step, under the lock. `check` runs under the lock right before, and stops it by throwing:
+    /// much may have changed while the download was checked and the lock was waited for.
+    func replace(with app: URL, check: () throws -> Void = {}) throws {
         _ = try? FileManager.default.createDirectory(at: lock.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
         guard let held = FileLock(lock, waiting: .seconds(30)) else { throw DietError("Another update is being installed.") }
         defer { withExtendedLifetime(held) {} }
+        try check()
         try Install.replace(installed, with: app)
     }
 }

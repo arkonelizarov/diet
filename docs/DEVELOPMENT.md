@@ -6,6 +6,7 @@ You need Xcode and `brew install xcodegen`. Put your team into `Config/Local.xcc
 | --- | --- |
 | `scripts/build.sh` | Builds the app. Add `--install` to copy it to Applications, `--unsigned` to build without an Apple account. |
 | `scripts/build.sh --test` | Runs the tests. They write only into temporary folders and never touch `~/Diet`. |
+| `scripts/test-mcp-process.sh` | Part of `--test`. Builds a stand-in program from `MCP.swift` and the core, and checks the processes for real: SIGKILL, SIGINT and SIGTERM in the middle of an action, a closed input, three writers of one list, nothing but protocol on stdout. It starts no app. |
 | `scripts/screenshot.sh OUTPUT.png [dark] [working] [done] …` | Draws the window off screen with made-up data. The options are listed in `scripts/screenshot/main.swift`. |
 | `scripts/build.sh --release` | Signs, notarizes and writes `build/Diet.dmg`, which people download, and `build/Diet.zip`, which updates use. Both hold the same app, and a release needs both. Keep `symbols/<build number>`: only with it can a crash report be read. |
 
@@ -53,7 +54,8 @@ flowchart LR
 | `Updater` | Looks for a new version and installs it. `UpdateSteps` are the steps of every update, for the app and for `--mcp` |
 | `MCP` | The protocol with Claude: reading lines, checking arguments, answering, the second process that outlives Claude's signals. The same file in all Superdone apps written in Swift; it knows nothing about Diet |
 | `ClaudeTools` | `ClaudeAccess`, whether Claude may use Diet, and `DietTools`, the four tools and their answers |
-| `ClaudeMode` | Diet as Claude starts it: the tools wired to `Job`, `History` and `UpdateSteps`, and the update when Diet is open or closed |
+| `ClaudeMode` | Diet as Claude starts it: the tools wired to `Job`, `History` and `UpdateSteps` |
+| `ClaudeUpdate` | `check_for_update` and `update`: asks the open app, or installs when Diet is closed, and looks at everything again under the update lock right before replacing |
 | `History` | The list of what Diet compressed, kept only while Claude access is on |
 | `FileLock` | One writer at a time for the list and for an update, across processes |
 | `Sources/DietCore` | Everything that can be decided and tested without a window or the real Mac |
