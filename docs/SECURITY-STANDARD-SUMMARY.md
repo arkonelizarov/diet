@@ -20,10 +20,12 @@ The details are in [SECURITY-STANDARD.md](SECURITY-STANDARD.md).
 - 2.1. Images are compressed on your Mac and never sent anywhere.
 - 2.2. Diet never changes your original. It writes a new copy into `~/Diet` and nowhere else.
 - 2.3. Damaged or oversized images are refused before they are decoded.
+- 2.4. Claude can use Diet only after you turn Claude access on, and only to make new copies, read the list and update Diet.
 
 ## 3. What is stored
 
-- 3.1. The compressed copies in `~/Diet`, and two switches. There is no history.
+- 3.1. The compressed copies in `~/Diet`, and three switches.
+- 3.2. While Claude access is on, a list of what Diet compressed in the last 30 days. Turning it off erases the list. Image names from it go to Claude's AI service.
 
 ## 4. Permissions
 

@@ -26,7 +26,8 @@ iconutil -c icns build/Diet.iconset -o build/Diet.icns
 xcodegen generate --quiet
 
 if [[ ${1:-} == --test ]]; then
-	exec xcodebuild test -quiet -project Diet.xcodeproj -scheme Tests -destination "platform=macOS,arch=arm64" -derivedDataPath build/xcode.noindex
+	xcodebuild test -quiet -project Diet.xcodeproj -scheme Tests -destination "platform=macOS,arch=arm64" -derivedDataPath build/xcode.noindex
+	exec scripts/test-mcp-process.sh
 fi
 
 if [[ ${1:-} == --release ]]; then

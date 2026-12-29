@@ -8,10 +8,16 @@ public struct Notice: Equatable, Sendable {
     /// Empty when the file and the line under it say everything.
     public var title: String
     public var detail: String?
+    /// News, not a problem, such as a setting that was turned on.
+    public var isGood = false
+    /// A button under the line, such as "Show How".
+    public var button: String?
 
-    public init(_ title: String, detail: String? = nil) {
+    public init(_ title: String, detail: String? = nil, isGood: Bool = false, button: String? = nil) {
         self.title = title
         self.detail = detail
+        self.isGood = isGood
+        self.button = button
     }
 
     public init(file: String, title: String = "", detail: String? = nil) {

@@ -113,8 +113,12 @@ final class OutputTests: XCTestCase {
         try FileManager.default.createDirectory(at: output.folder, withIntermediateDirectories: false)
         try Data().write(to: output.folder.appending(path: Output.temporaryPrefix + "old"))
         try Data().write(to: output.folder.appending(path: "keep.png"))
+        // One that another program writes right now.
+        try Data().write(to: output.folder.appending(path: Output.temporaryPrefix + "fresh"))
+        let old = Date().addingTimeInterval(-3_600)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: output.folder.appending(path: Output.temporaryPrefix + "old").path)
         output.removeLeftovers()
-        XCTAssertEqual(try names(in: output.folder), ["keep.png"])
+        XCTAssertEqual(try names(in: output.folder).sorted(), [Output.temporaryPrefix + "fresh", "keep.png"])
     }
 }
 
@@ -160,6 +164,26 @@ final class JobTests: XCTestCase {
         try handle.close()
         result = await Job.run(huge, output: output)
         XCTAssertEqual(result, .failed(.tooLarge))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output.folder.path), "nothing was saved")
+    }
+
+    /// A path from Claude is someone else's: a link, a pipe or a folder in place of an image is turned away.
+    func testReadsOnlyARealFile() async throws {
+        let output = Output(folder: place.appending(path: "Diet"))
+        let real = place.appending(path: "real.png")
+        try Make.gradient().write(to: real)
+        let link = place.appending(path: "link.png")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        var result = await Job.run(link, output: output)
+        XCTAssertEqual(result, .failed(.notPNG), "a link")
+        let pipe = place.appending(path: "pipe.png")
+        XCTAssertEqual(mkfifo(pipe.path, 0o600), 0)
+        result = await Job.run(pipe, output: output)
+        XCTAssertEqual(result, .failed(.notPNG), "a pipe does not keep it waiting")
+        let folder = place.appending(path: "folder.png")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        result = await Job.run(folder, output: output)
+        XCTAssertEqual(result, .failed(.notPNG))
         XCTAssertFalse(FileManager.default.fileExists(atPath: output.folder.path), "nothing was saved")
     }
 

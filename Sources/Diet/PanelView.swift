@@ -3,18 +3,21 @@ import DietCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum FooterItem { case folder, shortcut, launch, update, quit }
+enum FooterItem { case folder, shortcut, claude, launch, update, quit }
 
 struct PanelView: View {
     @ObservedObject var model: AppModel
     /// The footer icon under the pointer.
     @State var hovered: FooterItem?
+    /// The icon whose tip stays hidden until the pointer leaves it.
+    @State private var tipHidden: FooterItem?
     /// What is being dragged over the drop area. Set from outside only for pictures of the window.
     @State var dragging: DropCheck?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             DropZone(model: model, dragging: $dragging)
+            if model.showsConnect { ConnectStrip(model: model) }
             footer
         }
         .padding(14)
@@ -43,9 +46,17 @@ struct PanelView: View {
                 .padding(-5)
                 .accessibilityLabel("Keyboard shortcut")
                 .accessibilityValue(model.isRecording ? "Press new keys" : model.shortcut?.text ?? "Off")
-            Spacer().overlay(alignment: [.folder, .shortcut].contains(hovered) || model.isRecording ? .leading : .trailing) { tip }
+            Spacer()
             // 16 points between the icons: each has 5 more on every side to click.
             HStack(spacing: 6) {
+                button(.claude, model.claudeAccess ? .claudeOn : .claudeOff, isOn: model.claudeAccess) {
+                    model.setClaudeAccess(!model.claudeAccess)
+                    // The pointer is still on the robot: its tip would cover the strip that just appeared.
+                    tipHidden = .claude
+                }
+                    .accessibilityLabel("Claude access")
+                    .accessibilityValue(model.claudeAccess ? "On" : "Off")
+                    .accessibilityHint("Lets Claude compress images, list them and update Diet. Image names go to its AI service; turning it off erases that list.")
                 button(.launch, model.autoLaunch ? .launchOn : .launchOff, isOn: model.autoLaunch) { model.setAutoLaunch(!model.autoLaunch) }
                     .accessibilityLabel("Auto-launch")
                     .accessibilityValue(model.autoLaunch ? "On" : "Off")
@@ -61,6 +72,10 @@ struct PanelView: View {
             .padding(.vertical, -6.5)
         }
         .font(.system(size: 13, weight: .medium))
+        // Just above the icons, on the side of the one under the pointer, so it never covers an icon.
+        .overlay(alignment: isTipLeading ? .topLeading : .topTrailing) {
+            tip.alignmentGuide(.top) { $0[.bottom] + 2 }
+        }
         .onDisappear { hovered = nil }
     }
 
@@ -73,7 +88,7 @@ struct PanelView: View {
         .onHover { hover(item, $0) }
     }
 
-    /// Shown at once, unlike the system tooltip, which waits. It uses the free space next to the icons, so it covers nothing.
+    /// Shown at once, unlike the system tooltip, which waits.
     @ViewBuilder private var tip: some View {
         if let tipText {
             Text(tipText)
@@ -90,14 +105,18 @@ struct PanelView: View {
         }
     }
 
+    private var isTipLeading: Bool { [.folder, .shortcut].contains(hovered) || model.isRecording }
+
     private var tipText: String? {
         if model.isRecording { return "Press new keys · ⌫ turns off" }
+        if let tipHidden, tipHidden == hovered { return nil }
         switch hovered {
         case .shortcut: return model.shortcut.map { "Open with \($0.text)" } ?? "Shortcut off"
         default: break
         }
         return switch hovered {
         case .folder: "Open \(model.folderPath)"
+        case .claude: model.claudeAccess ? "Claude access on. Turning it off erases its list" : "Turn on Claude access. Image names go to its AI service."
         case .launch: "Auto-launch \(model.autoLaunch ? "on" : "off")"
         case .update where model.autoUpdate && model.updateNote != nil: model.updateNote
         case .update: ["Auto-update \(model.autoUpdate ? "on" : "off")", version].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -108,6 +127,7 @@ struct PanelView: View {
 
     private func hover(_ icon: FooterItem, _ inside: Bool) {
         if inside { hovered = icon } else if hovered == icon { hovered = nil }
+        if !inside, tipHidden == icon { tipHidden = nil }
     }
 }
 
@@ -181,7 +201,7 @@ private struct DropZone: View {
                 }
             }
         case .problem(let notice):
-            row(DietFile(mark: .cross).foregroundStyle(.secondary), notice)
+            row(DietFile(mark: notice.isGood ? .check : .cross).foregroundStyle(.secondary), notice)
         case .done(let summary):
             Result(summary: summary, number: number)
         }
@@ -248,6 +268,28 @@ private struct DropZone: View {
         case .some: AnyShapeStyle(Color.red.opacity(0.7))
         case nil: AnyShapeStyle(.primary.opacity(isHovered ? 0.4 : 0.22))
         }
+    }
+}
+
+/// "Now connect Claude." above the icons, with the button to the help. A line of its own, so it covers nothing: the area
+/// stays ready for images. Seen until Show How is pressed or Claude access is turned off.
+struct ConnectStrip: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(ConnectHint.notice.title).font(.callout).lineLimit(1)
+            Spacer(minLength: 0)
+            Button(ConnectHint.notice.button ?? "") { model.showConnectHelp() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .accessibilityHint("Opens how to connect Claude to Diet, on superdone.co.")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .background { RoundedRectangle(cornerRadius: 9).fill(Color.accentColor.opacity(0.10)) }
+        .accessibilityElement(children: .contain)
     }
 }
 

@@ -12,6 +12,8 @@ import DietCore
     @Published var status = Status.ready
     @Published var message: Notice?
     @Published var autoLaunch = true
+    @Published var claudeAccess = false
+    @Published var showsConnect = false
     @Published var autoUpdate = true
     @Published var updateNote: String?
 
@@ -34,6 +36,10 @@ import DietCore
         if arguments.contains("move") { message = Notice("Move Diet to Applications", detail: "It runs from the disk image now.") }
         if arguments.contains("taken") { message = Notice("⌃⌥⌘D is taken", detail: "macOS or another app uses it. Click the keyboard to choose other keys.") }
         if arguments.contains("off") { (autoLaunch, autoUpdate) = (false, false) }
+        if arguments.contains("claude") {
+            claudeAccess = true
+            showsConnect = true
+        }
     }
 
     static let longName = "Screenshot 2026-12-22 at 14.07.31 with a very long name from a design tool.png"
@@ -46,4 +52,6 @@ import DietCore
     var folderPath: String { Output.standard.shownPath }
     func openFolder() {}
     func setAutoLaunch(_ on: Bool) { autoLaunch = on }
+    func setClaudeAccess(_ on: Bool) { claudeAccess = on }
+    func showConnectHelp() { showsConnect = false }
 }

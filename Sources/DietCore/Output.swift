@@ -96,10 +96,16 @@ public struct Output: Sendable {
         guard written, fsync(file) == 0 else { throw .cannotSave }
     }
 
-    /// Temporary files that a crash or a full disk left behind.
-    public func removeLeftovers() {
+    /// Temporary files that a crash or a full disk left behind. Only old ones: a fresh one may be written right now by a
+    /// program that Claude started, and it lives only while it is written.
+    public func removeLeftovers(olderThan age: TimeInterval = 600, now: Date = Date()) {
         var info = stat()
         guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR, let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return }
-        for name in names where name.hasPrefix(Self.temporaryPrefix) { unlink(folder.appending(path: name).path) }
+        for name in names where name.hasPrefix(Self.temporaryPrefix) {
+            let path = folder.appending(path: name).path
+            var file = stat()
+            guard lstat(path, &file) == 0, Double(file.st_mtimespec.tv_sec) < now.timeIntervalSince1970 - age else { continue }
+            unlink(path)
+        }
     }
 }

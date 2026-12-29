@@ -6,13 +6,15 @@ You need Xcode and `brew install xcodegen`. Put your team into `Config/Local.xcc
 | --- | --- |
 | `scripts/build.sh` | Builds the app. Add `--install` to copy it to Applications, `--unsigned` to build without an Apple account. |
 | `scripts/build.sh --test` | Runs the tests. They write only into temporary folders and never touch `~/Diet`. |
+| `scripts/test-mcp-process.sh` | Part of `--test`. Builds a stand-in program from `MCP.swift` and the core, and checks the processes for real: SIGKILL, SIGINT and SIGTERM in the middle of an action, a closed input, three writers of one list, nothing but protocol on stdout. It starts no app. |
 | `scripts/screenshot.sh OUTPUT.png [dark] [working] [done] …` | Draws the window off screen with made-up data. The options are listed in `scripts/screenshot/main.swift`. |
 | `scripts/build.sh --release` | Signs, notarizes and writes `build/Diet.dmg`, which people download, and `build/Diet.zip`, which updates use. Both hold the same app, and a release needs both. Keep `symbols/<build number>`: only with it can a crash report be read. |
 
 ## Architecture
 
-Diet is one app in the menu bar, with the person's own rights. It has no helper process and no libraries of others: only
-Apple's ImageIO, Compression and Core Graphics.
+Diet is one app in the menu bar, with the person's own rights. It has no libraries of others: only Apple's ImageIO,
+Compression and Core Graphics. Claude Code may start the same app as a program of its own with `--mcp`: no icon and no
+window, it talks through its input and output and does its work with the same code as the window.
 
 ```mermaid
 flowchart LR
@@ -22,6 +24,12 @@ flowchart LR
     App -- "shows the new copies" --> Finder
     App <-- "Auto-update, Auto-launch" --> Store["Diet's settings"]
     App -- "new releases" --> GitHub
+    Claude["Claude Code"] -- "stdin and stdout" --> MCP["Diet --mcp<br>the same rights"]
+    MCP -- "reads, writes new copies" --> Folder
+    MCP -- "the list, while access is on" --> History["history.json"]
+    App -- "the list, while access is on" --> History
+    MCP -- "update now, no content" --> App
+    MCP -- "new releases" --> GitHub
 ```
 
 **Parts.** The window knows `AppModel`, `AppModel` knows the core, and the core knows neither.
@@ -43,7 +51,13 @@ flowchart LR
 | `Compressor` | Decides between the palette copy, a plain lossless copy and none at all |
 | `Output` | Names the copy and saves it into `~/Diet` |
 | `OneCopy` | Lets only the copy that was started last run, for example not also one from Downloads |
-| `Updater` | Looks for a new version and installs it |
+| `Updater` | Looks for a new version and installs it. `UpdateSteps` are the steps of every update, for the app and for `--mcp` |
+| `MCP` | The protocol with Claude: reading lines, checking arguments, answering, the second process that outlives Claude's signals. The same file in all Superdone apps written in Swift; it knows nothing about Diet |
+| `ClaudeTools` | `ClaudeAccess`, whether Claude may use Diet, and `DietTools`, the four tools and their answers |
+| `ClaudeMode` | Diet as Claude starts it: the tools wired to `Job`, `History` and `UpdateSteps` |
+| `ClaudeUpdate` | `check_for_update` and `update`: asks the open app, or installs when Diet is closed, and looks at everything again under the update lock right before replacing |
+| `History` | The list of what Diet compressed, kept only while Claude access is on |
+| `FileLock` | One writer at a time for the list and for an update, across processes |
 | `Sources/DietCore` | Everything that can be decided and tested without a window or the real Mac |
 
 **Process.** A person starts Diet, or macOS at login. Nothing starts it again if it ends; files that were waiting are then simply
@@ -58,6 +72,9 @@ opens the new one.
 | `autoUpdate` | `~/Library/Preferences/co.superdone.diet.plist`. Whether new versions are installed |
 | `autoLaunch` | The same file. That Auto-launch was set once. Its real state is always asked from macOS |
 | `shortcut` | The same file. The keys that open the window, as JSON; empty when turned off, missing for ⌃⌥⌘D. Unreadable data turns the shortcut off |
+| `claudeAccess` | The same file. Whether Claude may use Diet; only a real `true` counts. Read again before every request |
+| `claudeConnectShown` | The same file. That Show How was pressed, so "Now connect Claude to Diet" is not shown again. Removed whenever access is turned on or off |
+| The list for Claude | `~/Library/Application Support/co.superdone.diet/history.json` (0600, folder 0700), with `history.lock` and `update.lock` beside it. At most 200 entries and 30 days; erased when access is turned off |
 
 Other programs of the same person can change the settings file too, so nothing in it is trusted: a missing or wrong value counts
 as the default. Time Machine backs up both the folder and the file.
@@ -67,7 +84,7 @@ does not go there. The download starts at `github.com` too, and GitHub sends it 
 account it answers 60 questions an hour for everybody behind one address together. Images never leave the Mac.
 
 **Temporary files.** A copy is first written as `.diet-<random>` inside `~/Diet` and then renamed in one step, so a half-written image never has
-a real name. Diet deletes the temporary file on every error, and leftovers from a crash at its next start. An update is downloaded and unpacked in
+a real name. Diet deletes the temporary file on every error, and leftovers from a crash at its next start, if they are older than ten minutes: a newer one may be written by `--mcp` right then. An update is downloaded and unpacked in
 `Diet-update-…` in the person's own temporary folder, which is removed after the update and after every failure.
 
 **From start to end.** Of several copies only the one started last stays. Diet turns Auto-launch on at the very first start, but not while it runs
@@ -83,7 +100,10 @@ every hour, Diet looks for an update. It installs one only while it compresses n
 | From | Checked in |
 | --- | --- |
 | Files dragged over the window | `Batch.swift` (`DropCheck`: names only, nothing is read) |
-| A dropped file | `Job.swift` (a regular file, at most 50 MB, a time limit), then `Picture.swift` (signature, size from the header, whole chunks, one frame) |
+| A dropped file, or a path from Claude | `Job.swift` (opened once without following a link, a regular file, at most 50 MB, a time limit), then `Picture.swift` (signature, size from the header, whole chunks, one frame) |
+| A message from Claude | `MCP.swift` (line length, JSON-RPC, protocol version, the tool's schema), then `ClaudeTools.swift` |
+| The list | `History.swift` (no link, a regular file, at most 256 KB, otherwise empty) |
+| "Update now" from another process | `AppModel.swift`: followed only while Claude access is on, and installs only what any update would |
 | The file name | `Output.safeStem` |
 | Its own settings | `AppModel.swift`, `AutoLaunch.swift` |
 | GitHub's answer | `Release.swift` |
@@ -100,6 +120,10 @@ every hour, Diet looks for an update. It installs one only while it compresses n
 - No helper process (XPC) to decode images. A damaged file would crash a helper instead of the app, but ImageIO already runs in every app, and Diet
   checks each file before ImageIO reads it. If a crash in ImageIO ever shows up, a helper is the next step.
 - One folder, `~/Diet`, and no setting for it. The person always knows where the copies are.
+- `--mcp` compresses by itself instead of handing files to the open app. The app then never takes a path from another process,
+  and Claude does not need Diet to be open. Only "update now" goes to the open app, without content.
+- Claude access is kept in the ordinary settings, not the keychain: writing "on" there gives a program nothing it cannot do
+  itself (see the security standard, 3.17).
 
 ## How it works
 
