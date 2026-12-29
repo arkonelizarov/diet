@@ -408,4 +408,41 @@ final class ReopenTests: XCTestCase {
         XCTAssertEqual(result.count, 2)
         XCTAssertEqual(result.status, 0)
     }
+
+    /// After an update the script waits for the new app. A program that Claude started has the same name and is not it.
+    func testDoesNotTakeClaudesProgramForTheApp() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "DietTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A short name of its own, so that a real Diet on this Mac does not count.
+        let name = "DietT\(Int.random(in: 1000...9999))", program = folder.appending(path: name)
+        try FileManager.default.copyItem(at: URL(filePath: "/bin/sh"), to: program)
+        func isRunning() throws -> Bool {
+            let shell = Process()
+            shell.executableURL = URL(filePath: "/bin/sh")
+            shell.arguments = ["-c", Reopen.isRunning(named: name)]
+            (shell.standardOutput, shell.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice)
+            try shell.run()
+            shell.waitUntilExit()
+            return shell.terminationStatus == 0
+        }
+        func start(_ arguments: [String]) throws -> Process {
+            let process = Process()
+            process.executableURL = program
+            process.arguments = arguments
+            try process.run()
+            return process
+        }
+        XCTAssertFalse(try isRunning())
+        // A shell under that name, waiting; what follows the command is only its name for itself.
+        let claude = try start(["-c", "sleep 30; :", "--mcp"])
+        defer { claude.terminate() }
+        usleep(200_000)
+        XCTAssertFalse(try isRunning(), "Claude's program is not the app")
+        let app = try start(["-c", "sleep 30; :", "--quietly"])
+        defer { app.terminate() }
+        usleep(200_000)
+        XCTAssertTrue(try isRunning(), "the app counts, also next to Claude's program")
+        XCTAssertEqual(Reopen.isRunning, Reopen.isRunning(named: "Diet"))
+    }
 }
