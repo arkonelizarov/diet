@@ -9,4 +9,7 @@ trap 'pkill -9 -f "$work/mcp-process" 2>/dev/null || true; rm -rf "$work"' EXIT
 swiftc -swift-version 6 -O -o "$work/mcp-process" Sources/DietCore/*.swift scripts/mcp-process/main.swift 2>&1 \
     | { grep -E "error" || true; }
 [[ -x "$work/mcp-process" ]] || { echo "FAIL: did not build"; exit 1; }
-exec python3 -I scripts/mcp-process/check.py "$work"
+# Not exec: the shell must stay to remove the folder. The result of the checks is the script's.
+result=0
+python3 -I scripts/mcp-process/check.py "$work" || result=$?
+exit $result

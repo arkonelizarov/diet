@@ -64,7 +64,7 @@ claude mcp add --scope user diet -- /Applications/Diet.app/Contents/MacOS/Diet -
 What Claude reads goes to its AI service, such as image names and where the copies are, never the images themselves.
 While access is on, Diet keeps a list of what it compressed for the last 30 days, at most 200 images, so Claude can
 answer what was done. Turning access off erases that list and makes every request fail until you turn it on again.
-After an update, type `/mcp` in Claude Code to reconnect Diet.
+After an update, reconnect Diet to use the new version: type `/mcp` in Claude Code, or quit and reopen the Claude app.
 
 Step-by-step help, with what to do if Claude does not find Diet: [superdone.co/diet#claude](https://superdone.co/diet#claude).
 The Show How button in the Diet window opens the same page.

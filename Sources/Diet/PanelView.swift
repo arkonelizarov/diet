@@ -163,6 +163,17 @@ private struct DropZone: View {
                 ClearButton { model.clear() }.padding(6)
             }
         }
+        .overlayPreferenceValue(ButtonPlace.self) { place in
+            if let place, case .connect = shows {
+                GeometryReader { area in
+                    let frame = area[place]
+                    Button(ConnectHint.notice.button ?? "") { model.showConnectHelp() }
+                        .controlSize(.small)
+                        .position(x: frame.midX, y: frame.midY)
+                        .accessibilityHint("Opens how to connect Claude to Diet, on superdone.co.")
+                }
+            }
+        }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dragging)
         .onHover { isHovered = $0 }
         .modifier(DropTarget(model: model, dragging: $dragging))
@@ -219,10 +230,13 @@ private struct DropZone: View {
                     Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 if let button = notice.button {
-                    Button(button) { model.showConnectHelp() }
+                    // Only its place: the real button lies over the area, outside the area's own button, like the cross.
+                    Button(button) {}
                         .controlSize(.small)
+                        .anchorPreference(key: ButtonPlace.self, value: .bounds) { $0 }
+                        .hidden()
+                        .accessibilityHidden(true)
                         .padding(.top, 4)
-                        .accessibilityHint("Opens how to connect Claude to Diet, on superdone.co.")
                 }
             }
             Spacer(minLength: 0)
@@ -274,6 +288,12 @@ private struct DropZone: View {
 }
 
 /// Puts the result or the problem away: a small cross in the corner of the area.
+/// Where the button under a line goes, such as "Show How".
+private struct ButtonPlace: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
 private struct ClearButton: View {
     let action: () -> Void
     @State private var isHovered = false

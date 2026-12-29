@@ -148,7 +148,7 @@ public enum DietTools {
             MCPTool(name: "update", title: "Update Diet",
                     description: "Updates Diet to the newest version, from GitHub and signed by its developer, even if Auto-update is off. "
                         + "If Diet is open, it installs it as soon as nobody is using it, and the answer may say it is waiting. "
-                        + "Afterwards Diet must be reconnected with /mcp.",
+                        + "Afterwards reconnect Diet to use the new version: type /mcp in Claude Code, or quit and reopen the Claude app.",
                     hints: .init(readOnly: false, destructive: false, idempotent: true, openWorld: true)) { _, call in
                 await update(call)
             },

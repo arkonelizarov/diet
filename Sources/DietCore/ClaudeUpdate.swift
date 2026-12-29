@@ -140,7 +140,7 @@ public final class ClaudeUpdate {
         guard world.installed() == release.version, world.isInstalledSigned() else {
             return state("failed", latest: release, reason: "The new version could not be read back from the disk.", isError: true)
         }
-        return state("installed", latest: release, reason: "Reconnect Diet with /mcp to use the new version.")
+        return state("installed", latest: release, reason: "Reconnect Diet to use the new version: type /mcp in Claude Code, or quit and reopen the Claude app.")
     }
 
     /// The open app installs it when nobody is using it. Waits a little for that.
