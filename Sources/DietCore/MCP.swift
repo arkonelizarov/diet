@@ -67,7 +67,7 @@ public enum MCPValue: Equatable, Sendable {
         switch self {
         case .string(let text): .string(Self.clean(text, limit: limit))
         case .array(let values): .array(values.map { $0.cleaned(limit: limit) })
-        case .object(let values): .object(Dictionary(uniqueKeysWithValues: values.map { (Self.clean($0.key, limit: 64), $0.value.cleaned(limit: limit)) }))
+        case .object(let values): .object(Dictionary(values.map { (Self.clean($0.key, limit: 64), $0.value.cleaned(limit: limit)) }, uniquingKeysWith: { first, _ in first }))
         default: self
         }
     }
@@ -102,6 +102,8 @@ public indirect enum MCPSchema: Sendable {
         case .string(let least, let most, let prefix):
             guard let text = value as? String else { return false }
             let length = text.unicodeScalars.count
+            // The system takes a text only up to U+0000: a path with one would name another file than the one checked.
+            guard !text.unicodeScalars.contains("\u{0}") else { return false }
             return (least...most).contains(length) && (prefix.map(text.hasPrefix) ?? true)
         case .integer(let least, let most):
             guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), let whole = Int(exactly: number) else { return false }
@@ -431,7 +433,9 @@ public final class MCPServer {
         } else if let new = app.replacedBy() {
             result = .message("\(app.title) was updated to \(new). Reconnect it with /mcp to use the new version. Nothing was done.", isError: true)
         } else if let arguments = tool.check(given as? [String: Any] ?? [:]) {
-            result = await tool.run(arguments, MCPCall(stopped: stopped))
+            // Turning access off stops a long call too: it begins nothing new.
+            let isAllowed = app.isAllowed
+            result = await tool.run(arguments, MCPCall(stopped: { stopped() || !isAllowed() }))
         } else {
             result = .message("These arguments do not fit this tool. Nothing was done.", isError: true)
         }

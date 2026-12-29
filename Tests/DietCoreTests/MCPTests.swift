@@ -124,6 +124,8 @@ final class MCPTests: XCTestCase {
             ["names": "/a"], ["names": [1]], ["names": ["/a"], "limit": 0], ["names": ["/a"], "limit": 6], ["names": ["/a"], "limit": 2.5],
             ["names": ["/a"], "limit": true], ["names": ["/a"], "limit": "2"], ["names": ["/a"], "other": 1],
             ["names": [String(repeating: "/", count: 100_000)]],
+            // The system would read only "/a" and open another file than the one checked.
+            ["names": ["/a\u{0}b"]], ["names": ["/a\u{0}"]],
         ]
         for arguments in wrong {
             let answer = result(await call(server, "echo_names", arguments ?? NSNull()))
@@ -251,5 +253,34 @@ final class MCPTests: XCTestCase {
         XCTAssertEqual(steps, [1, 2])
         XCTAssertEqual(written.count, 1)
         XCTAssertEqual(((json(written.first)["result"] as? [String: Any])?["structuredContent"] as? [String: Any])?["done"] as? Int, 2)
+    }
+
+    /// Turning access off during a long call: what has begun is finished, nothing new begins.
+    func testStopsALongCallWhenAccessIsTurnedOff() async {
+        var steps: [Int] = []
+        let slow = MCPTool(name: "slow_steps", title: "Slow", description: "Three steps.",
+                           hints: .init(readOnly: false, destructive: false, idempotent: false, openWorld: false)) { [unowned self] _, call in
+            for step in 1...3 {
+                if call.isStopped { break }
+                steps.append(step)
+                allowed = false
+            }
+            return MCPResult(["done": .int(steps.count)])
+        }
+        let server = MCPServer(MCPApp(name: "t", title: "T", version: "1", instructions: "", tools: [slow],
+                                      isAllowed: { [unowned self] in allowed }, whereToAllow: "", replacedBy: { nil }))
+        _ = await call(server, "slow_steps", [:])
+        XCTAssertEqual(steps, [1])
+    }
+
+    /// Two keys that are the same once cleaned do not crash the program; the first one stays.
+    func testKeepsOneOfTwoKeysThatCleanTheSame() async {
+        let answer = MCPResult(["a\u{200B}": .string("first"), "a": .string("second")])
+        let cleaned = MCPValue.object(answer.content).cleaned()
+        guard case .object(let values) = cleaned else { return XCTFail() }
+        XCTAssertEqual(values.count, 1)
+        XCTAssertNotNil(values["a"])
+        let server = MCPServer(app(answer: answer))
+        do { let value = result(await call(server, "check_now", [:]))["isError"] as? Bool; XCTAssertEqual(value, false) }
     }
 }
