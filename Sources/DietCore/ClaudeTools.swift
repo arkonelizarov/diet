@@ -188,8 +188,7 @@ public enum DietTools {
 public struct ConnectHint {
     public static let key = "claudeConnectShown"
     public static let help = URL(string: "https://superdone.co/diet#claude")!
-    public static let notice = Notice("Now connect Claude to Diet", detail: "Image names go to its AI service.", isGood: true,
-                                      button: "Show How")
+    public static let notice = Notice("Now connect Claude.", button: "Show How")
 
     private let defaults: UserDefaults
     public init(_ defaults: UserDefaults) { self.defaults = defaults }

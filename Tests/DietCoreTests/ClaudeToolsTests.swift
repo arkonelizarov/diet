@@ -171,7 +171,7 @@ final class ConnectHintTests: XCTestCase {
         hint.accessChanged()
         XCTAssertTrue(hint.isShown(accessOn: true))
         XCTAssertEqual(ConnectHint.help.absoluteString, "https://superdone.co/diet#claude")
-        XCTAssertEqual(ConnectHint.notice.title, "Now connect Claude to Diet")
+        XCTAssertEqual(ConnectHint.notice.title, "Now connect Claude.")
         XCTAssertEqual(ConnectHint.notice.button, "Show How")
     }
 }

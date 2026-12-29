@@ -15,6 +15,7 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             DropZone(model: model, dragging: $dragging)
+            if model.showsConnect { ConnectStrip(model: model) }
             footer
         }
         .padding(14)
@@ -133,14 +134,13 @@ private struct DropZone: View {
     @State private var isHovered = false
 
     /// What the area shows, the first that applies.
-    private enum Shows { case dragging(DropCheck), working(String, Double), problem(Notice), done(Batch.Summary), connect, ready }
+    private enum Shows { case dragging(DropCheck), working(String, Double), problem(Notice), done(Batch.Summary), ready }
 
     private var shows: Shows {
         if let dragging { return .dragging(dragging) }
         if case .working(let progress, let share) = model.status { return .working(progress, share) }
         if let message = model.message { return .problem(message) }
         if case .done(let summary) = model.status { return .done(summary) }
-        if model.showsConnect { return .connect }
         return .ready
     }
 
@@ -163,23 +163,11 @@ private struct DropZone: View {
                 ClearButton { model.clear() }.padding(6)
             }
         }
-        .overlayPreferenceValue(ButtonPlace.self) { place in
-            if let place, case .connect = shows {
-                GeometryReader { area in
-                    let frame = area[place]
-                    Button(ConnectHint.notice.button ?? "") { model.showConnectHelp() }
-                        .controlSize(.small)
-                        .position(x: frame.midX, y: frame.midY)
-                        .accessibilityHint("Opens how to connect Claude to Diet, on superdone.co.")
-                }
-            }
-        }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dragging)
         .onHover { isHovered = $0 }
         .modifier(DropTarget(model: model, dragging: $dragging))
         .accessibilityLabel(spoken)
         .accessibilityHint("Chooses PNG images to compress.")
-        .accessibilityAction(named: "Show How") { if case .connect = shows { model.showConnectHelp() } }
     }
 
     // MARK: - What is in it
@@ -208,8 +196,6 @@ private struct DropZone: View {
             row(DietFile(mark: notice.isGood ? .check : .cross).foregroundStyle(.secondary), notice)
         case .done(let summary):
             Result(summary: summary, number: number)
-        case .connect:
-            row(DietFile(mark: .check).foregroundStyle(.secondary), ConnectHint.notice)
         }
     }
 
@@ -228,15 +214,6 @@ private struct DropZone: View {
                 }
                 if let detail = notice.detail {
                     Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                if let button = notice.button {
-                    // Only its place: the real button lies over the area, outside the area's own button, like the cross.
-                    Button(button) {}
-                        .controlSize(.small)
-                        .anchorPreference(key: ButtonPlace.self, value: .bounds) { $0 }
-                        .hidden()
-                        .accessibilityHidden(true)
-                        .padding(.top, 4)
                 }
             }
             Spacer(minLength: 0)
@@ -257,7 +234,6 @@ private struct DropZone: View {
         case .dragging(let check): check.notice.spoken
         case .working(let progress, _): "Compressing \(progress)"
         case .problem(let notice): notice.spoken
-        case .connect: ConnectHint.notice.spoken
         case .done(let summary): summary.spoken
         }
     }
@@ -287,10 +263,26 @@ private struct DropZone: View {
     }
 }
 
-/// Where the button under a line goes, such as "Show How".
-private struct ButtonPlace: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+/// "Now connect Claude." above the icons, with the button to the help. A line of its own, so it covers nothing: the area
+/// stays ready for images. Seen until Show How is pressed or Claude access is turned off.
+struct ConnectStrip: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(ConnectHint.notice.title).font(.callout).lineLimit(1)
+            Spacer(minLength: 0)
+            Button(ConnectHint.notice.button ?? "") { model.showConnectHelp() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .accessibilityHint("Opens how to connect Claude to Diet, on superdone.co.")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .background { RoundedRectangle(cornerRadius: 9).fill(Color.accentColor.opacity(0.10)) }
+        .accessibilityElement(children: .contain)
+    }
 }
 
 /// Puts the result or the problem away: a small cross in the corner of the area.
