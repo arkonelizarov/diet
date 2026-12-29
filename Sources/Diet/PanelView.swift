@@ -9,6 +9,8 @@ struct PanelView: View {
     @ObservedObject var model: AppModel
     /// The footer icon under the pointer.
     @State var hovered: FooterItem?
+    /// The icon whose tip stays hidden until the pointer leaves it.
+    @State private var tipHidden: FooterItem?
     /// What is being dragged over the drop area. Set from outside only for pictures of the window.
     @State var dragging: DropCheck?
 
@@ -47,7 +49,11 @@ struct PanelView: View {
             Spacer()
             // 16 points between the icons: each has 5 more on every side to click.
             HStack(spacing: 6) {
-                button(.claude, model.claudeAccess ? .claudeOn : .claudeOff, isOn: model.claudeAccess) { model.setClaudeAccess(!model.claudeAccess) }
+                button(.claude, model.claudeAccess ? .claudeOn : .claudeOff, isOn: model.claudeAccess) {
+                    model.setClaudeAccess(!model.claudeAccess)
+                    // The pointer is still on the robot: its tip would cover the strip that just appeared.
+                    tipHidden = .claude
+                }
                     .accessibilityLabel("Claude access")
                     .accessibilityValue(model.claudeAccess ? "On" : "Off")
                     .accessibilityHint("Lets Claude compress images, list them and update Diet. Image names go to its AI service; turning it off erases that list.")
@@ -103,6 +109,7 @@ struct PanelView: View {
 
     private var tipText: String? {
         if model.isRecording { return "Press new keys · ⌫ turns off" }
+        if let tipHidden, tipHidden == hovered { return nil }
         switch hovered {
         case .shortcut: return model.shortcut.map { "Open with \($0.text)" } ?? "Shortcut off"
         default: break
@@ -120,6 +127,7 @@ struct PanelView: View {
 
     private func hover(_ icon: FooterItem, _ inside: Bool) {
         if inside { hovered = icon } else if hovered == icon { hovered = nil }
+        if !inside, tipHidden == icon { tipHidden = nil }
     }
 }
 
