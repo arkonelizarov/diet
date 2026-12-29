@@ -1,4 +1,4 @@
-// Usage: screenshot OUTPUT.png [dark] [working] [done] [many] [long] [longname] [small] [error] [large] [move] [off] [folder|update|keys|robot] [claude] [variantA|variantB|variantC]
+// Usage: screenshot OUTPUT.png [dark] [working] [done] [many] [long] [longname] [small] [error] [large] [move] [off] [folder|update|keys|robot] [claude] [variantA|variantB|variantC] [x4]
 //        [png|some|jpg]: files dragged over the window
 // Draws the window into a file. No window is shown, not even off screen.
 import AppKit
@@ -39,7 +39,8 @@ MainActor.assumeIsolated {
         .padding(.bottom, variant == .c ? 70 : 0)
     NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
         let renderer = ImageRenderer(content: panel)
-        renderer.scale = 2
+        // x4 for pictures to choose from: sharp on any screen and when zoomed.
+        renderer.scale = arguments.contains("x4") ? 4 : 2
         guard let image = renderer.nsImage, let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
               let png = bitmap.representation(using: .png, properties: [:]) else { fatalError("Could not draw the window") }
         do { try png.write(to: URL(filePath: arguments[1])) } catch { fatalError("Could not write \(arguments[1])") }
