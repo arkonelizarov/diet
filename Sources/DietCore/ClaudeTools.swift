@@ -47,11 +47,16 @@ public enum DietTools {
 
     /// One file after the other. Before each new one: is it stopped, and is the time up?
     @MainActor
-    public static func compress(_ paths: [String], history: History?, isAllowed: () -> Bool = { true }, isStopped: () -> Bool, limit: Duration = timeLimit,
-                                job: (URL) async -> Job.Result) async -> MCPResult {
+    public static func compress(_ paths: [String], history: History?, home: String = NSHomeDirectory(), isAllowed: () -> Bool = { true },
+                                isStopped: () -> Bool, limit: Duration = timeLimit, job: (URL) async -> Job.Result) async -> MCPResult {
         let clock = ContinuousClock(), deadline = clock.now + limit
         var outcomes: [Outcome] = []
-        for path in paths {
+        for given in paths {
+            guard let path = fullPath(given, home: home) else {
+                outcomes.append(Outcome(name: Output.displayName(of: URL(filePath: given)), result: "failed",
+                                        fields: ["reason": .string("This is not a full path of at most \(maxPath) characters.")]))
+                continue
+            }
             let file = URL(filePath: path)
             let name = Output.displayName(of: file)
             guard !isStopped(), clock.now < deadline else {
@@ -78,6 +83,20 @@ public enum DietTools {
         let allFailed = saved == 0 && waiting == 0 && outcomes.allSatisfy { $0.result == "failed" }
         return MCPResult(["message": .string(message), "saved": .int(saved), "not_started": .int(waiting), "files": .array(outcomes.map(\.json))],
                          isError: allFailed)
+    }
+
+    public static let maxPath = 1024
+
+    /// "~/" becomes the person's home folder, before any other check. "~name/" and anything else that does not begin with
+    /// "/" is refused, and so is a path that is too long once it is whole.
+    static func fullPath(_ path: String, home: String) -> String? {
+        var whole = path
+        if path.hasPrefix("~/") {
+            guard home.hasPrefix("/") else { return nil }
+            whole = (home.hasSuffix("/") ? String(home.dropLast()) : home) + path.dropFirst(1)
+        }
+        guard whole.hasPrefix("/"), whole.unicodeScalars.count <= maxPath, !whole.unicodeScalars.contains("\u{0}") else { return nil }
+        return whole
     }
 
     /// The copy is a file of its own, of the size that was written.
@@ -127,8 +146,8 @@ public enum DietTools {
                         + "before and after. Asking again for the same image makes another copy, such as \"logo 2.png\". "
                         + "Takes PNG only, up to 16 megapixels and 50 MB. No new image is begun after 5 minutes.",
                     hints: .init(readOnly: false, destructive: false, idempotent: false, openWorld: false),
-                    arguments: [MCPArgument("paths", "Full paths of PNG images on this Mac, each beginning with /.",
-                                            .array(of: .string(minLength: 2, maxLength: 1024, prefix: "/"), minItems: 1, maxItems: maxFiles), isRequired: true)]) { arguments, call in
+                    arguments: [MCPArgument("paths", "Paths of PNG images on this Mac, each beginning with / or with ~/ for the home folder.",
+                                            .array(of: .string(minLength: 2, maxLength: maxPath, prefixes: ["/", "~/"]), minItems: 1, maxItems: maxFiles), isRequired: true)]) { arguments, call in
                 await compress(arguments["paths"]?.array?.compactMap(\.string) ?? [], call)
             },
             MCPTool(name: "list_compressed", title: "List compressed images",

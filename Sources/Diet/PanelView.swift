@@ -287,13 +287,13 @@ private struct DropZone: View {
     }
 }
 
-/// Puts the result or the problem away: a small cross in the corner of the area.
 /// Where the button under a line goes, such as "Show How".
 private struct ButtonPlace: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
+/// Puts the result or the problem away: a small cross in the corner of the area.
 private struct ClearButton: View {
     let action: () -> Void
     @State private var isHovered = false

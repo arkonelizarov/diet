@@ -17,11 +17,11 @@
         "additionalProperties" : false,
         "properties" : {
           "paths" : {
-            "description" : "Full paths of PNG images on this Mac, each beginning with /.",
+            "description" : "Paths of PNG images on this Mac, each beginning with / or with ~/ for the home folder.",
             "items" : {
               "maxLength" : 1024,
               "minLength" : 2,
-              "pattern" : "^/",
+              "pattern" : "^(/|~/)",
               "type" : "string"
             },
             "maxItems" : 20,

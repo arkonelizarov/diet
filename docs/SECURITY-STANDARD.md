@@ -57,7 +57,7 @@ The details of Diet. The short version is in [SECURITY-STANDARD-SUMMARY.md](SECU
 - 3.16. Whether it is on is read from the settings file before every request. Only a real "true" counts.
 - 3.17. It is kept in the ordinary settings file, not in the keychain. A program of yours that writes "on" there gains nothing it could not do anyway: it can compress a PNG itself, the list belongs to you, and an update installs only a release signed by Diet's developer. The same holds for an old "on" that is put back.
 - 3.18. The tools and what each can do at worst:
-  - `compress_images`: writes new copies into `~/Diet`, like a drop. It never changes or replaces a file. At most 20 images and 5 minutes for one request. A path is opened once, without following a link, and only a regular file is read. "saved" is said only after the copy is read back.
+  - `compress_images`: writes new copies into `~/Diet`, like a drop. It never changes or replaces a file. At most 20 images and 5 minutes for one request. A path begins with `/`, or with `~/` for your home folder, which Diet fills in before any check; `~name/` is refused. It is opened once, without following a link, and only a regular file is read. "saved" is said only after the copy is read back.
   - `list_compressed`: reads the list. Changes nothing.
   - `check_for_update`: asks GitHub, at most once a minute, and gives up after 20 seconds. Changes nothing.
   - `update`: installs the newest release, signed and checked as every update, also with Auto-update off. If Diet is open, it is asked to install when nobody uses it, and it does so only while Claude access is on. The request carries nothing but "now".

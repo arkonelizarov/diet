@@ -88,6 +88,26 @@ final class ClaudeToolsTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: history.folder.path))
     }
 
+    /// "~/" is the home folder; "~name/" never reaches Diet; the length counts for the whole path.
+    func testTakesPathsInTheHomeFolder() async {
+        XCTAssertEqual(DietTools.fullPath("~/Desktop/a.png", home: "/Users/a"), "/Users/a/Desktop/a.png")
+        XCTAssertEqual(DietTools.fullPath("~/a.png", home: "/Users/a/"), "/Users/a/a.png")
+        XCTAssertEqual(DietTools.fullPath("/x/a.png", home: "/Users/a"), "/x/a.png")
+        for bad in ["~name/a.png", "~", "a.png", "./a.png"] { XCTAssertNil(DietTools.fullPath(bad, home: "/Users/a"), bad) }
+        XCTAssertNil(DietTools.fullPath("~/a.png", home: ""))
+        let long = "~/" + String(repeating: "a", count: DietTools.maxPath - 2)
+        XCTAssertNotNil(DietTools.fullPath(long, home: "/"))
+        XCTAssertNil(DietTools.fullPath(long, home: "/Users/a"), "too long once whole")
+
+        var given: [URL] = []
+        let result = await DietTools.compress(["~/Desktop/a.png", long], history: nil, home: "/Users/a", isStopped: { false }) { file in
+            given.append(file)
+            return .alreadySmall
+        }
+        XCTAssertEqual(given.map(\.path), ["/Users/a/Desktop/a.png"])
+        XCTAssertEqual(files(result).map { $0["result"] }, [.string("already_small"), .string("failed")])
+    }
+
     func testSaysSavedOnlyForACopyThatIsThere() async {
         let missing = place.appending(path: "gone.png")
         let result = await DietTools.compress(["/a.png"], history: nil, isStopped: { false }) { _ in .saved(missing, before: 10, after: 5) }
