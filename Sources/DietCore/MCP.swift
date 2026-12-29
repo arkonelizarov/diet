@@ -431,7 +431,7 @@ public final class MCPServer {
         if !app.isAllowed() {
             result = .message(app.whereToAllow, isError: true)
         } else if let new = app.replacedBy() {
-            result = .message("\(app.title) was updated to \(new). Reconnect it with /mcp to use the new version. Nothing was done.", isError: true)
+            result = .message("\(app.title) was updated to \(new). Reconnect it to use the new version: type /mcp in Claude Code, or quit and reopen the Claude app. Nothing was done.", isError: true)
         } else if let arguments = tool.check(given as? [String: Any] ?? [:]) {
             // Turning access off stops a long call too: it begins nothing new.
             let isAllowed = app.isAllowed

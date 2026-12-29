@@ -164,7 +164,8 @@ final class MCPTests: XCTestCase {
         replaced = "1.1 (2)"
         let answer = result(await call(server, "check_now", [:]))
         XCTAssertEqual(answer["isError"] as? Bool, true)
-        XCTAssertTrue(((answer["structuredContent"] as? [String: Any])?["message"] as? String ?? "").contains("updated to 1.1 (2)"))
+        XCTAssertEqual((answer["structuredContent"] as? [String: Any])?["message"] as? String,
+                       "Test was updated to 1.1 (2). Reconnect it to use the new version: type /mcp in Claude Code, or quit and reopen the Claude app. Nothing was done.")
         XCTAssertTrue(calls.isEmpty)
     }
 
