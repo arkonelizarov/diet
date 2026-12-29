@@ -49,27 +49,23 @@ To remove it, quit Diet and move it to the Trash. Your copies stay in `~/Diet`, 
 
 ## Use with Claude
 
-Claude Code can compress images with Diet, tell you where the copies are, list what Diet compressed and update Diet.
-Everything still happens on your Mac.
+Claude Code can compress PNG images with Diet and tell you where the copies are. Everything still happens on your Mac.
 
-1. Click the robot at the bottom of the Diet window to turn on Claude access. It is off until you do.
+1. Click the robot at the bottom of the Diet window to turn on Claude access.
 2. In Terminal, run:
 
 ```bash
 claude mcp add --scope user diet -- /Applications/Diet.app/Contents/MacOS/Diet --mcp
 ```
 
-3. Ask Claude, for example: "Compress the PNGs on my Desktop with Diet and tell me where they are."
+3. Start a new Claude Code session and just ask, for example:
+   - "Make logo.png on my Desktop smaller and tell me where the copy is."
+   - "Compress the PNGs in ~/Downloads."
+   - "Which images did you compress today?"
 
-What Claude reads goes to its AI service, such as image names and where the copies are, never the images themselves.
-While access is on, Diet keeps a list of what it compressed for the last 30 days, at most 200 images, so Claude can
-answer what was done. Turning access off erases that list and makes every request fail until you turn it on again.
-After an update, reconnect Diet to use the new version: type `/mcp` in Claude Code, or quit and reopen the Claude app.
-
-Step-by-step help, with what to do if Claude does not find Diet: [superdone.co/diet#claude](https://superdone.co/diet#claude).
-The Show How button in the Diet window opens the same page.
-
-What each tool does is listed in [docs/mcp-tools.json](docs/mcp-tools.json).
+Image names and where the copies are go to Claude's AI service, never the images themselves. Clicking the robot again
+turns access off and erases Diet's list of what Claude compressed. Claude can make mistakes or follow text it reads in
+files, so keep its question before an update. Help: [superdone.co/diet#claude](https://superdone.co/diet#claude).
 
 ## Questions
 
